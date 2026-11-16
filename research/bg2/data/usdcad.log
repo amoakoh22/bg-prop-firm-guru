@@ -1,0 +1,18 @@
+----------------------------------------------------
+Downloading historical price data for:
+----------------------------------------------------
+Instrument:     US Dollar vs Canadian Dollar
+Timeframe:      m15
+From date:      Jan 1, 2018, 12:00 AM
+To date:        Nov 7, 2026, 12:00 AM
+Price type:     bid
+Volumes:        false
+UTC Offset:     0
+Include flats:  true
+Format:         csv
+----------------------------------------------------
+----------------------------------------------------
+√ File saved: data/usdcad-m15-bid-2018-01-01-2026-11-07.csv (11.34 MB)
+
+Download time: 29.3s
+

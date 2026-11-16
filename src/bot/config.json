@@ -1,0 +1,9 @@
+{
+  "LIVE": true,
+  "PHASE": "evaluation",
+  "ACCOUNT_CREATED_UTC": 1794096000,
+  "ACCOUNT_CREATED_NOTE": "Purchase date Nov 8, 2026; midnight used conservatively for inactivity warnings",
+  "RESET": "22:00 Africa/Accra, fixed UTC+0; verify firm DST interpretation before live",
+  "RISK_USD": 20.0,
+  "RISK_NOTE": "london_orb uses RISK_USD constant 20.0 in london_orb.py"
+}

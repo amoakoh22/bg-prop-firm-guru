@@ -1,0 +1,11 @@
+[Unit]
+Description=MT5 AutoTrading watchdog (Ctrl+E only if trade_allowed False while LIVE)
+After=mt5.service
+JoinsNamespaceOf=mt5.service
+[Service]
+Type=oneshot
+User=mt5
+Group=mt5
+PrivateTmp=true
+Environment=HOME=/opt/mt5
+ExecStart=/usr/bin/python3 /opt/mt5/bot/autotrade_watchdog.py

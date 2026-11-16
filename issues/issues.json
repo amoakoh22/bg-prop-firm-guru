@@ -1,0 +1,157 @@
+[
+  {
+    "title": "Cut over live trader from droplet to Windows PC (Antigravity)",
+    "body": "Follow migration/migration-steps.md: PC setup, paper shadow with LIVE=false, weekend cutover while flat, Samuel stops mt5-bot.service on the droplet, then LIVE=true on PC + Algo Trading on. Exactly one LIVE bot at any time (double-order risk).\n\nAcceptance: bg_status.py on PC shows LIVE, identity 619761@BlueGuardian-Server, anchor/high carried over; droplet mt5-bot.service inactive+disabled.",
+    "labels": [
+      "migration",
+      "ops",
+      "priority:high"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  },
+  {
+    "title": "Create the Antigravity monitor automation (QUIET unless new)",
+    "body": "Port the Grok Bot routine to migration/automations/blue-guardian-live-monitor.md: CRON_TZ=Africa/Accra 30 9,12,15,22 * * 1-5. Use the droplet prompt until cutover, then the Windows-local prompt. Notify only on trade open/close, breakage, or the 22:30 summary. Run test-run-prompt.md once.",
+    "labels": [
+      "migration",
+      "monitoring"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  },
+  {
+    "title": "Install Python 3.12 + MetaTrader5 + pywinauto on the PC and a separate Blue Guardian MT5 install",
+    "body": "Separate folder from the Exness terminal (e.g. C:\\MT5\\BlueGuardian, /portable). Set env BG_MT5_PATH. Run unit tests (58 pass on the box with the Windows observer).",
+    "labels": [
+      "migration",
+      "windows"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  },
+  {
+    "title": "Windows Task Scheduler tasks: BG Bot + AutoTrading watchdog",
+    "body": "Replace mt5-bot.service (restart on failure) and mt5-autotrade-watchdog.timer (every 2 min) with tasks using src/windows/run-bg-bot.ps1 and autotrade_watchdog_win.py. Run only when user logged on (MT5 IPC needs the desktop session).",
+    "labels": [
+      "migration",
+      "windows"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  },
+  {
+    "title": "PC uptime: no sleep, update active hours, UPS, clock sync",
+    "body": "Power plan never sleep, NIC power saving off, Windows Update restarts only Saturdays, auto time sync on, timezone Accra (UTC+0). A sleeping PC misses time exits (20:00 Accra london_orb, 14:30 Accra nas_overnight).",
+    "labels": [
+      "migration",
+      "ops"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  },
+  {
+    "title": "Keep droplet rollback for 2 weeks, then decide on dropping the droplet",
+    "body": "Back up /opt/mt5/bot (code, state, logs) to the PC before any deletion. The droplet also hosts /opt/binance-bot — dropping it affects that bot; decide separately.",
+    "labels": [
+      "migration",
+      "ops"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  },
+  {
+    "title": "Guard: block BG entries opposite to open Exness positions on related instruments",
+    "body": "Blue Guardian prohibits \"Hedging between separate accounts, whether they belong to you or to someone else\" and arbitrage \"with another account with the Company or any third-party Company\". When both terminals run on one PC, add a read-only check of the Exness terminal's open positions (separate initialize path) and reject BG entries on the same/closely related instrument in the opposite direction (EURUSD~GBPUSD, US30~US500~NAS100). See migration/same-pc-exness.md.",
+    "labels": [
+      "compliance",
+      "risk",
+      "priority:high"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  },
+  {
+    "title": "Prove an edge before any risk increase or reset",
+    "body": "Current: 10 live trades, +$84.21, no strategy proven. Pre-register the test (e.g. >=30-50 live trades, positive expectancy with CI, max DD inside $300 trailing budget). Until then: no risk increases, no account resets.",
+    "labels": [
+      "strategy",
+      "risk",
+      "priority:high"
+    ],
+    "milestone": "M2 Prove an edge"
+  },
+  {
+    "title": "Consistency rule: best day must be < 50% of total profit",
+    "body": "Not met: best day Nov 10 +$64.05 of +$84.21 (76%). Always compute from actual realized P&L per Accra trading day (22:00 reset). Never take catch-up trades; bot internal guard blocks a day at 40% of total profit.",
+    "labels": [
+      "compliance",
+      "monitoring"
+    ],
+    "milestone": "M3 Pass evaluation ($5,500)"
+  },
+  {
+    "title": "Bug: bot daily buckets treat MT5 server time (UTC+2) as UTC",
+    "body": "observer.history_state uses trading_day(d.time) on raw deal.time (server time). Result: summary actual_daily_net mislabels days (Nov 15 summary: 11-08 +35.15, 11-09 +83.31 … best_day_fraction 0.99) and the bot's consistency figure is wrong. Fix: convert with london_orb.server_to_utc(d.time) before bucketing, and label by the day the session ends; add tests. Deploy only while flat. bg_status.py already does it correctly.",
+    "labels": [
+      "bug",
+      "monitoring"
+    ],
+    "milestone": "M3 Pass evaluation ($5,500)"
+  },
+  {
+    "title": "Inactivity deadline: flag if no live trade by Dec 4, 2026",
+    "body": "Blue Guardian requires an actual trade every 30 days; paper signals do not count. Conservative deadline ~Dec 8 (from account start); last live trade Nov 13. Never force a trade.",
+    "labels": [
+      "compliance",
+      "monitoring"
+    ],
+    "milestone": "M3 Pass evaluation ($5,500)"
+  },
+  {
+    "title": "Original strategy research building on the Exness Bot and its self-learning loop",
+    "body": "No experiments on well-known textbook strategies. Use the Fx TRADER/Exness bot playbooks + journal-driven learning (research/bg-port-plan.md) as the base; earlier technical-only port was PF 0.79 (rejected) and GBM lead failed walk-forward. Paper/shadow first, then live only at existing risk.",
+    "labels": [
+      "strategy",
+      "research"
+    ],
+    "milestone": "M2 Prove an edge"
+  },
+  {
+    "title": "Review nas_overnight vs london_orb portfolio-risk interaction",
+    "body": "nas_overnight (~$74 risk) open Tue-Fri mornings caused 2 london_orb rejections (portfolio_risk_100). Decide if intended; analyse expectancy of each leg separately.",
+    "labels": [
+      "strategy",
+      "risk"
+    ],
+    "milestone": "M2 Prove an edge"
+  },
+  {
+    "title": "Re-check daily reset during US DST (March 2027)",
+    "body": "Blue Guardian resets at 5:00 PM New York. Bot uses fixed 22:00 Accra (correct only while NY is on EST). In US DST the reset is 21:00 Accra. Make reset NY-local aware before March 14, 2027 (US DST start).",
+    "labels": [
+      "compliance",
+      "bug"
+    ],
+    "milestone": "M3 Pass evaluation ($5,500)"
+  },
+  {
+    "title": "Funded readiness: high-impact news ±5 min rule and payout conditions",
+    "body": "Funded accounts: don't open/close from 5 min before to 5 min after high-impact news on affected instruments; 5 days >= 0.5% profit; 1% withdrawal buffer; KYC before first payout. Needs a validated news calendar before funded trading.",
+    "labels": [
+      "compliance",
+      "funded"
+    ],
+    "milestone": "M4 Funded readiness"
+  },
+  {
+    "title": "Update the bot's outdated README",
+    "body": "src/bot/README.md still describes the first read-only release (LIVE true refuses startup). Replace with current behaviour (docs/how-it-runs.md).",
+    "labels": [
+      "docs"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  },
+  {
+    "title": "Create the private GitHub repo Catalpa-Automations/bg-prop-firm-guru and push",
+    "body": "Only with Samuel's explicit go-ahead. Re-run gitleaks before pushing. Repo staged locally at /workspace/bg-github-repo/.",
+    "labels": [
+      "ops",
+      "repo"
+    ],
+    "milestone": "M1 Antigravity migration (Nov 2026)"
+  }
+]

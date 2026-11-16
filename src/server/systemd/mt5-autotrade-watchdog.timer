@@ -1,0 +1,8 @@
+[Unit]
+Description=Run MT5 AutoTrading watchdog every 2 minutes
+[Timer]
+OnActiveSec=180
+OnUnitActiveSec=120
+AccuracySec=10
+[Install]
+WantedBy=timers.target

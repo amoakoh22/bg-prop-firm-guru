@@ -1,0 +1,41 @@
+# secrets & credentials — never commit
+.env
+.env.*
+*.env
+accounts.dat
+*.dat
+secrets/
+**/secrets/
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+binance_droplet*
+common.ini*
+nvidia_api_key*
+# MT5 / Wine
+wineprefix/
+**/wineprefix/
+*.ex5
+*.ex4
+# python / node
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+node_modules/
+.pytest_cache/
+# runtime logs & state on a live machine (snapshots live in journal/logs)
+src/bot/logs/
+src/bot/state.json
+src/bot/orb_state.json
+src/bot/KILL
+signals.jsonl*
+*.lock
+# large research data (regenerable from broker/Dukascopy downloads)
+research/bg2/data/*.csv
+research/bg2/data/*.pkl
+!research/bg2/data/test/*.csv
+*.zip
+*.tar.gz

@@ -1,0 +1,1 @@
+The package's `files/` folder is not duplicated here: bot code is in `src/bot/`, Windows adapters in `src/windows/`, systemd units and server scripts in `src/server/`, state/log snapshots in `journal/logs/`.

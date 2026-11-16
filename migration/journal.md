@@ -1,0 +1,45 @@
+# Journal — Blue Guardian 619761 live results
+
+Times are Africa/Accra (UTC+0). Source: droplet `logs/paper_trades.jsonl` live exits (broker SL/TP closes logged as `broker_close`) cross-checked with the account balance $5,084.21. Trading day = 22:00 Accra reset → 22:00 next day, labelled by the day it ends.
+
+## Daily realized P&L (actual, per Accra trading day)
+
+| Day | P&L | Trades |
+|---|---|---|
+| 2026-11-09 | +54.41 | 2 |
+| 2026-11-10 | +64.05 | 2 |
+| 2026-11-11 | +19.24 | 2 |
+| 2026-11-12 | -26.14 | 2 |
+| 2026-11-13 | -27.35 | 2 |
+| **Total** | **+84.21** | 10 |
+
+Best day Nov 10 +$64.05 = 76% of +$84.21 → consistency (< 50%) **not met**. To meet it at the $5,500 target the best day must stay < 50% of $500 = < $250, which it is; the problem is only the current small total. Each new day keeps the ratio honest only if total profit grows to > 2 × best day (> $128.10 total with today's best day).
+
+The bot's own `actual_daily_net` buckets are WRONG (they use MT5 server time, UTC+2, as if it were UTC, and label by session start): on Nov 15 it showed 11-08 +35.15, 11-09 +83.31, 11-10 +19.24, 11-11 −26.14, 11-12 −27.35 and best_day_fraction 0.99. Totals match; day labels don't. Always recompute.
+
+## Live trade history
+
+| # | Strategy | Symbol | Side | Lots | Entry (Accra) | Exit (Accra, as logged) | Entry | Exit | Risk $ | P&L $ | R | Held |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | london_orb | US30 | buy | 0.05 | 2026-11-09 10:25 | 2026-11-09 18:01 | 51704.0 | 52413.0 | 18.8 | +35.45 | 1.886 | 7.6h |
+| 2 | london_orb | EURUSD | buy | 0.06 | 2026-11-09 09:50 | 2026-11-09 20:00 | 1.11909 | 1.1223 | 18.21 | +18.96 | 1.041 | 10.2h |
+| 3 | london_orb | EURUSD | sell | 0.07 | 2026-11-10 09:10 | 2026-11-10 13:30 | 1.12329 | 1.11887 | 17.92 | +30.59 | 1.707 | 4.3h |
+| 4 | london_orb | US30 | sell | 0.14 | 2026-11-10 09:05 | 2026-11-10 13:41 | 52571.0 | 52332.0 | 19.95 | +33.46 | 1.677 | 4.6h |
+| 5 | london_orb | US30 | sell | 0.17 | 2026-11-11 09:20 | 2026-11-11 13:13 | 52261.0 | 52371.0 | 19.04 | -18.70 | -0.982 | 3.9h |
+| 6 | london_orb | EURUSD | sell | 0.07 | 2026-11-11 09:30 | 2026-11-11 14:57 | 1.1138 | 1.10833 | 19.85 | +37.94 | 1.912 | 5.5h |
+| 7 | london_orb | EURUSD | buy | 0.13 | 2026-11-12 09:10 | 2026-11-12 12:40 | 1.10954 | 1.10814 | 18.79 | -18.85 | -1.003 | 3.5h |
+| 8 | nas_overnight | NAS100 | buy | 0.01 | 2026-11-11 23:15 | 2026-11-12 14:30 | 28047.14 | 27974.27 | 74.79 | -7.29 | -0.097 | 15.3h |
+| 9 | nas_overnight | NAS100 | buy | 0.01 | 2026-11-12 23:15 | 2026-11-13 14:30 | 28385.74 | 28296.27 | 73.77 | -8.95 | -0.121 | 15.3h |
+| 10 | london_orb | US30 | buy | 0.1 | 2026-11-13 09:40 | 2026-11-13 15:10 | 52336.0 | 52152.0 | 19.15 | -18.40 | -0.961 | 5.5h |
+
+london_orb: 8 trades, 5 wins, +100.45 USD, +5.28 R.
+nas_overnight: 2 trades, -16.24 USD (both time exits at 14:30, small losses).
+Rejected entries: 2 (Nov 12 US30 buy and Nov 13 EURUSD sell, reason `portfolio_risk_100` because a nas_overnight position (~$74 risk) was open — the $100 portfolio cap works as designed).
+
+## Lessons so far
+- 10 trades is far too few to call an edge; london_orb's +$84 could be luck (backtests of the same ORB family were marginal). Verdict: no strategy proven; no resets, no risk increases.
+- nas_overnight's ~$74 risk blocks london_orb entries via the $100 portfolio cap on Tue–Fri mornings; consider whether that interaction is wanted.
+- Broker SL/TP closes aren't in live_trades.jsonl — monitoring must read paper_trades.jsonl `broker_close` or MT5 deal history.
+- Executor reports repeatedly got consistency and the trailing floor wrong; always recompute from deals (trailing floor moves with each new highest CLOSED balance).
+- AutoTrading is a toggle; the once-per-incident watchdog has worked without flapping.
+- Research history (bg-*.md): Fx TRADER technical port PF 0.79 (rejected), GBM PF1.29 lead did not survive walk-forward (rejected), LLM/NVIDIA backtests not deployable; ORB and NAS overnight were the only finalists.

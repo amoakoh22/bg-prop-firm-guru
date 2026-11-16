@@ -1,0 +1,17 @@
+----------------------------------------------------
+Downloading historical price data for:
+----------------------------------------------------
+Instrument:     Euro vs Pound Sterling
+Timeframe:      m15
+From date:      Jan 1, 2018, 12:00 AM
+To date:        Nov 7, 2026, 12:00 AM
+Price type:     bid
+Volumes:        false
+UTC Offset:     0
+Include flats:  true
+Format:         csv
+----------------------------------------------------
+
+Something went wrong:
+ > The operation was aborted due to timeout
+

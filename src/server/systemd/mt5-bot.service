@@ -1,0 +1,27 @@
+[Unit]
+Description=Blue Guardian LIVE strategy runner (london_orb + nas_overnight) with rule guards
+Requires=mt5.service
+After=mt5.service
+PartOf=mt5.service
+JoinsNamespaceOf=mt5.service
+
+[Service]
+Type=simple
+User=mt5
+Group=mt5
+WorkingDirectory=/opt/mt5/bot
+Environment=HOME=/opt/mt5
+ExecStart=/opt/mt5/bot/start-observer.sh
+Restart=on-failure
+RestartSec=15
+KillMode=control-group
+TimeoutStopSec=20
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+Nice=10
+CPUQuota=35%
+MemoryMax=384M
+
+[Install]
+WantedBy=multi-user.target

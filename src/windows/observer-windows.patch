@@ -1,0 +1,31 @@
+--- bot/observer.py	2026-11-16 08:11:02.344772023 +0000
++++ windows/observer.py	2026-11-16 08:16:13.269549874 +0000
+@@ -12,6 +12,10 @@
+ import london_orb
+ ENGINE=None
+ ROOT=Path(__file__).resolve().parent
++import os
++# Windows port: Blue Guardian terminal path from env (keep it separate from the Exness terminal!)
++MT5_PATH=os.environ.get('BG_MT5_PATH',r'C:\Program Files\MetaTrader 5\terminal64.exe')
++MT5_PORTABLE=os.environ.get('BG_MT5_PORTABLE','1')=='1'
+ STOP=False
+ MODE='PAPER'
+ 
+@@ -87,7 +91,7 @@
+     c=json.loads((ROOT/'config.json').read_text());validate_config(c)
+     global ENGINE,MODE
+     MODE='LIVE' if c.get('LIVE') is True else 'PAPER'
+-    if api.initialize(path=r'C:\Program Files\MetaTrader 5\terminal64.exe',portable=True,timeout=10000):
++    if api.initialize(path=MT5_PATH,portable=MT5_PORTABLE,timeout=10000):
+         for sym in list(london_orb.SYMBOLS)+[london_orb.NAS]:api.symbol_select(sym,True)
+     ENGINE=london_orb.Engine(ROOT,log,mt if c.get('LIVE') is True else None)
+     state_path=ROOT/'state.json'
+@@ -102,7 +106,7 @@
+         while not STOP:
+             cfg=json.loads((ROOT/'config.json').read_text());validate_config(cfg)
+             try:
+-                if not api.initialize(path=r'C:\Program Files\MetaTrader 5\terminal64.exe',portable=True,timeout=10000):raise RuntimeError('Read-only MT5 IPC unavailable')
++                if not api.initialize(path=MT5_PATH,portable=MT5_PORTABLE,timeout=10000):raise RuntimeError('Read-only MT5 IPC unavailable')
+                 cycle(api,cfg,s,log,time.time())
+             except Exception as e:event(log,'cycle_blocked',error_type=type(e).__name__,reason=str(e)[:200])
+             for _ in range(15):

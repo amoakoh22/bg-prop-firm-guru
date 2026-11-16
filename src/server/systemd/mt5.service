@@ -1,0 +1,23 @@
+[Unit]
+Description=Isolated MetaTrader 5 under Wine and Xvfb
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mt5
+Group=mt5
+WorkingDirectory=/opt/mt5
+Environment=HOME=/opt/mt5
+ExecStart=/opt/mt5/start-mt5.sh /config:Z:\\opt\\mt5\\safe-start.ini
+ExecStop=/opt/mt5/stop-mt5.sh
+KillMode=mixed
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=15
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
