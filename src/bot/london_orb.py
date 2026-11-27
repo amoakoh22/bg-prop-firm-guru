@@ -264,7 +264,7 @@ class Engine:
             key=MAGICS[p.magic]+'|'+p.symbol
             if key not in self.st['positions']:
                 t=server_to_utc(p.time);v=1 if p.type==0 else -1
-                self.st['positions'][key]={'side':v,'entry_utc':t,'entry':p.price_open,'sl':p.sl,'tp':p.tp,'lots':p.volume,'risk':(abs(api.order_calc_profit(p.type,p.symbol,p.volume,p.price_open,p.sl) or 0)+COMMISSION_LOT*p.volume) if p.sl else PORTFOLIO_RISK,'spread':None,'deadline':deadline_utc(t) if p.magic==MAGIC else nas_exit_utc(t),'margin':0,'day':None,'mode':'live','ticket':p.ticket,'magic':p.magic}
+                self.st['positions'][key]={'side':v,'entry_utc':t,'entry':p.price_open,'sl':p.sl,'tp':p.tp,'lots':p.volume,'risk':(abs(api.order_calc_profit(p.type,p.symbol,p.volume,p.price_open,p.sl) or 0)+COMMISSION_LOT*p.volume) if p.sl else PORTFOLIO_RISK,'spread':None,'deadline':deadline_utc(t) if p.magic==MAGIC else nas_exit_utc(t),'margin':0,'day':trading_day(t),'mode':'live','ticket':p.ticket,'magic':p.magic}
                 self.st['days'][key+'|'+london_local(t).date().isoformat()]='entered'
                 self.jl('live_trades.jsonl',{'event':'adopted_existing_position','symbol':p.symbol,'ticket':p.ticket,'utc':now})
     def reconcile_live(self,api,name,ac,sym,key,pos,now):
@@ -284,7 +284,7 @@ class Engine:
         self.finish(name,ac,sym,key,pos,px,reason,t,one*pos['lots']-COMMISSION_LOT*pos['lots'])
     def finish(self,name,ac,sym,key,pos,px,reason,t,pnl):
         ac['balance']+=pnl if pos['mode']=='paper' else 0;ac['high']=max(ac['high'],ac['balance'])
-        d=pos.get('day');ac['days'][d]=ac['days'].get(d,0)+pnl
+        d=pos.get('day') or trading_day(t);ac['days'][d]=ac['days'].get(d,0)+pnl
         row={'event':'exit','mode':pos['mode'],'variant':name,'symbol':sym,'side':'buy' if pos['side']>0 else 'sell','entry_utc':datetime.fromtimestamp(pos['entry_utc'],timezone.utc).isoformat(),'exit_utc':datetime.fromtimestamp(t,timezone.utc).isoformat(),
              'entry_price':pos['entry'],'exit_price':px,'sl':pos['sl'],'tp':pos['tp'],'spread':pos['spread'],'lots':pos['lots'],'risk_usd':round(pos['risk'],2),'usd':round(pnl,2),'R':round(pnl/pos['risk'],3) if pos['risk'] else None,
              'reason':reason,'held_s':round(t-pos['entry_utc'],1),'under_120s':t-pos['entry_utc']<MIN_HOLD}
