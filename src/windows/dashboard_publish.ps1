@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $dashSrc = Join-Path $root "dashboard"
 $pubDir = Join-Path $env:LOCALAPPDATA "bg-terminal-pages"
-$remote = "https://github.com/Catalpa-Automations/bg-terminal.git"
+$remote = "https://github.com/amoakoh22/bg-terminal.git"
 
 if (-not (Test-Path (Join-Path $pubDir ".git"))) {
     New-Item -ItemType Directory -Force -Path $pubDir | Out-Null
