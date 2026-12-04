@@ -37,5 +37,8 @@ signals.jsonl*
 research/bg2/data/*.csv
 research/bg2/data/*.pkl
 !research/bg2/data/test/*.csv
+research/btc_nn/data/*.csv
+research/btc_nn/data/*.log
+src/windows/dashboard/data/
 *.zip
 *.tar.gz

@@ -1,0 +1,75 @@
+{
+  "generated_at_utc": "2026-11-27T22:39:28.943604+00:00",
+  "bg_btcusd_h1": {
+    "path": "C:\\Users\\KOJO\\Downloads\\Grok Bots\\bg-prop-firm-guru\\research\\btc_nn\\data\\bg_btcusd_h1.csv",
+    "bars": 73996,
+    "start_utc": "2017-04-12 20:00:00",
+    "end_utc": "2026-11-27 22:00:00",
+    "detected_broker_utc_offset_sec": 7200,
+    "median_spread_usd": 8.18,
+    "median_spread_pct": 0.023026072457753774,
+    "live_tick_spread_usd": 66.97000000000116,
+    "live_tick_spread_pct": 0.11219256042872931
+  },
+  "bg_btcusd_m15": {
+    "path": "C:\\Users\\KOJO\\Downloads\\Grok Bots\\bg-prop-firm-guru\\research\\btc_nn\\data\\bg_btcusd_m15.csv",
+    "bars": 99998,
+    "start_utc": "2024-01-04 16:30:00",
+    "end_utc": "2026-11-27 22:30:00",
+    "median_spread_usd": 66.29,
+    "median_spread_pct": 0.07856604827850044
+  },
+  "binance_btcusdt_h1": {
+    "path": "C:\\Users\\KOJO\\Downloads\\Grok Bots\\bg-prop-firm-guru\\research\\btc_nn\\data\\binance_btcusdt_h1.csv",
+    "bars": 53955,
+    "start_utc": "2020-10-01 00:00:00",
+    "end_utc": "2026-11-27 22:00:00"
+  },
+  "alignment": {
+    "overlap_bars": 52227,
+    "overlap_start_utc": "2020-10-01 00:00:00",
+    "overlap_end_utc": "2026-11-27 22:00:00",
+    "close_price_correlation": 0.9999992449830725,
+    "log_return_correlation": 0.9973470175860489,
+    "mean_price_basis_usd": -28.03743236257107,
+    "median_price_basis_usd": -18.580000000001746,
+    "std_price_basis_usd": 45.585705701413254,
+    "mean_abs_basis_usd": 40.914147471614314,
+    "mean_basis_pct": -0.035334892566268344,
+    "median_bg_spread_usd_from_h1": 11.14,
+    "mean_bg_spread_usd_from_h1": 34.641406169222826,
+    "median_bg_spread_pct_from_h1": 0.030200099843034716,
+    "median_bg_spread_usd_2024_plus": 66.29,
+    "median_bg_spread_pct_2024_plus": 0.07837064012175968
+  },
+  "hour_shift_verification": {
+    "-3": {
+      "overlap_bars": 52224,
+      "log_return_corr": 0.027485930769602717
+    },
+    "-2": {
+      "overlap_bars": 52225,
+      "log_return_corr": 0.020020786566220243
+    },
+    "-1": {
+      "overlap_bars": 52226,
+      "log_return_corr": 0.024678754028233597
+    },
+    "0": {
+      "overlap_bars": 52227,
+      "log_return_corr": 0.9973470175860489
+    },
+    "1": {
+      "overlap_bars": 52227,
+      "log_return_corr": 0.02496043942456662
+    },
+    "2": {
+      "overlap_bars": 52227,
+      "log_return_corr": 0.01702547643102152
+    },
+    "3": {
+      "overlap_bars": 52227,
+      "log_return_corr": 0.028630839036723456
+    }
+  }
+}

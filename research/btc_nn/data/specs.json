@@ -1,0 +1,102 @@
+{
+  "symbol": "BTCUSD",
+  "description": "Bitcoin vs US Dollar",
+  "path": "BG \u2160\\CFD\\Crypto\\BTCUSD",
+  "selected": true,
+  "trade_mode": 4,
+  "digits": 2,
+  "point": 0.01,
+  "contract_size": 1.0,
+  "volume_min": 0.01,
+  "volume_step": 0.01,
+  "volume_max": 50.0,
+  "stops_level": 0,
+  "freeze_level": 0,
+  "spread": 6697,
+  "spread_usd": 66.97000000000116,
+  "spread_pct": 0.11219256042872931,
+  "swap_long": -15.0,
+  "swap_short": -15.0,
+  "swap_mode": 6,
+  "currency_base": "USD",
+  "currency_profit": "USD",
+  "currency_margin": "USD",
+  "bid": 59658.53,
+  "ask": 59725.5,
+  "tick_time_mt5": 1795825069,
+  "detected_broker_utc_offset_sec": 7200,
+  "margin_for_min_lot": 298.63,
+  "profit_1pct": 5.97,
+  "profit_1pct_sell": 5.97,
+  "margin_pct_of_5000": 5.9726,
+  "tradeable_under_50pct_5000": true,
+  "found_btcusd": true,
+  "all_btc_symbols": [
+    {
+      "symbol": "BTCUSD",
+      "description": "Bitcoin vs US Dollar",
+      "path": "BG \u2160\\CFD\\Crypto\\BTCUSD",
+      "trade_mode": 4,
+      "visible": true
+    }
+  ],
+  "btcusd_candidates": [
+    {
+      "symbol": "BTCUSD",
+      "description": "Bitcoin vs US Dollar",
+      "path": "BG \u2160\\CFD\\Crypto\\BTCUSD",
+      "selected": true,
+      "trade_mode": 4,
+      "digits": 2,
+      "point": 0.01,
+      "contract_size": 1.0,
+      "volume_min": 0.01,
+      "volume_step": 0.01,
+      "volume_max": 50.0,
+      "stops_level": 0,
+      "freeze_level": 0,
+      "spread": 6697,
+      "spread_usd": 66.97000000000116,
+      "spread_pct": 0.11219256042872931,
+      "swap_long": -15.0,
+      "swap_short": -15.0,
+      "swap_mode": 6,
+      "currency_base": "USD",
+      "currency_profit": "USD",
+      "currency_margin": "USD",
+      "bid": 59658.53,
+      "ask": 59725.5,
+      "tick_time_mt5": 1795825069,
+      "detected_broker_utc_offset_sec": 7200,
+      "margin_for_min_lot": 298.63,
+      "profit_1pct": 5.97,
+      "profit_1pct_sell": 5.97,
+      "margin_pct_of_5000": 5.9726,
+      "tradeable_under_50pct_5000": true
+    }
+  ],
+  "account_summary": {
+    "server": "BlueGuardian-Server",
+    "balance": 5005.98,
+    "equity": 5005.98,
+    "leverage": 20,
+    "currency": "USD"
+  },
+  "exports": {
+    "h1": {
+      "bars": 74000,
+      "start_utc": "2017-04-12 20:00:00",
+      "end_utc": "2026-11-27 22:00:00",
+      "raw_start_mt5": "2017-04-12 23:00:00",
+      "raw_end_mt5": "2026-11-28 00:00:00"
+    },
+    "m15": {
+      "bars": 100000,
+      "start_utc": "2024-01-04 16:30:00",
+      "end_utc": "2026-11-27 22:30:00",
+      "raw_start_mt5": "2024-01-04 18:30:00",
+      "raw_end_mt5": "2026-11-28 00:30:00"
+    }
+  },
+  "utc_conversion": "NY+7 (UTC+2 winter / UTC+3 US DST)"
+}
