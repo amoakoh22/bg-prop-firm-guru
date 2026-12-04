@@ -42,9 +42,11 @@ def fetch_binance_h1(symbol: str = "BTCUSDT", start_utc: str = "2020-01-01 00:00
         for attempt in range(6):
             base_url = BINANCE_HOSTS[attempt % len(BINANCE_HOSTS)]
             url = f"{base_url}?{params}"
+            if not url.startswith("https://"):
+                raise ValueError(f"Refusing non-HTTPS URL: {url}")
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "btc-nn-research/1.0"})
-                with urllib.request.urlopen(req, timeout=25) as resp:
+                with urllib.request.urlopen(req, timeout=25) as resp:  # nosec B310 - HTTPS allowlisted BINANCE_HOSTS
                     payload = json.loads(resp.read().decode("utf-8"))
                 break
             except Exception as e:

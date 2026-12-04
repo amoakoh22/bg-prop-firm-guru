@@ -1,31 +1,59 @@
 function fmtUsd(v) {
-  if (v === null || v === undefined) return "--";
-  const sign = v > 0 ? "+" : v < 0 ? "-" : "";
-  return `${sign}$${Math.abs(v).toFixed(2)}`;
+  if (v === null || v === undefined || !Number.isFinite(Number(v))) return "--";
+  const num = Number(v);
+  const sign = num > 0 ? "+" : num < 0 ? "-" : "";
+  return `${sign}$${Math.abs(num).toFixed(2)}`;
+}
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
 }
 
 function renderCurve(curve) {
   const svg = document.getElementById("pnl-chart");
-  if (!curve || curve.length < 2) {
-    svg.innerHTML = `<text x="20" y="95" fill="#8b949e" font-size="12">No closed trades yet</text>`;
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  svg.replaceChildren();
+  if (!Array.isArray(curve) || curve.length < 2) {
+    const t = document.createElementNS(SVG_NS, "text");
+    t.setAttribute("x", "20");
+    t.setAttribute("y", "95");
+    t.setAttribute("fill", "#8b949e");
+    t.setAttribute("font-size", "12");
+    t.textContent = "No closed trades yet";
+    svg.appendChild(t);
     return;
   }
-  const vals = curve.map(p => p.cum);
+  const vals = curve.map(p => Number(p && p.cum) || 0);
   const min = Math.min(0, ...vals);
   const max = Math.max(0, ...vals);
   const span = max - min || 1;
   const w = 600, h = 180, pad = 16;
-  const pts = curve.map((p, i) => {
-    const x = pad + (i / (curve.length - 1)) * (w - 2 * pad);
-    const y = h - pad - ((p.cum - min) / span) * (h - 2 * pad);
+  const pts = vals.map((v, i) => {
+    const x = pad + (i / (vals.length - 1)) * (w - 2 * pad);
+    const y = h - pad - ((v - min) / span) * (h - 2 * pad);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(" ");
   const zeroY = (h - pad - ((0 - min) / span) * (h - 2 * pad)).toFixed(1);
   const color = vals[vals.length - 1] >= 0 ? "#3fb950" : "#f85149";
-  svg.innerHTML = `
-    <line x1="${pad}" y1="${zeroY}" x2="${w - pad}" y2="${zeroY}" stroke="#2d3748" stroke-dasharray="4 4"/>
-    <polyline fill="none" stroke="${color}" stroke-width="2.5" points="${pts}"/>
-  `;
+
+  const line = document.createElementNS(SVG_NS, "line");
+  line.setAttribute("x1", String(pad));
+  line.setAttribute("y1", zeroY);
+  line.setAttribute("x2", String(w - pad));
+  line.setAttribute("y2", zeroY);
+  line.setAttribute("stroke", "#2d3748");
+  line.setAttribute("stroke-dasharray", "4 4");
+
+  const poly = document.createElementNS(SVG_NS, "polyline");
+  poly.setAttribute("fill", "none");
+  poly.setAttribute("stroke", color);
+  poly.setAttribute("stroke-width", "2.5");
+  poly.setAttribute("points", pts);
+
+  svg.append(line, poly);
 }
 
 function render(d) {
@@ -33,8 +61,8 @@ function render(d) {
   const dot = document.getElementById("status-dot");
   dot.className = "dot " + (d.live && d.trade_allowed && !d.orb_error ? "ok" : "bad");
 
-  document.getElementById("mode-badge").textContent = `${d.mode || "OFF"} · ${d.phase.toUpperCase()}`;
-  document.getElementById("last-run").textContent = `Updated: ${d.updated_utc}`;
+  document.getElementById("mode-badge").textContent = `${d.mode || "OFF"} · ${String(d.phase || "").toUpperCase()}`;
+  document.getElementById("last-run").textContent = `Updated: ${d.updated_utc ?? "--"}`;
 
   document.getElementById("k-bal").textContent = `$${k.balance.toFixed(2)} / $${k.equity.toFixed(2)}`;
   const netEl = document.getElementById("k-net");
@@ -59,27 +87,80 @@ function render(d) {
 
   renderCurve(d.curve);
 
-  document.getElementById("days-body").innerHTML = d.daily_accra.map(r =>
-    `<tr><td>${r.day}</td><td class="${r.pnl >= 0 ? "pos" : "neg"}">${fmtUsd(r.pnl)}</td></tr>`
-  ).join("") || `<tr><td colspan="2">No days logged</td></tr>`;
+  const daysBody = document.getElementById("days-body");
+  const dailyRows = Array.isArray(d.daily_accra) ? d.daily_accra : [];
+  if (dailyRows.length) {
+    daysBody.replaceChildren(...dailyRows.map(r => {
+      const tr = document.createElement("tr");
+      tr.append(
+        el("td", r.day ?? "--"),
+        el("td", fmtUsd(r.pnl), r.pnl >= 0 ? "pos" : "neg")
+      );
+      return tr;
+    }));
+  } else {
+    const tr = document.createElement("tr");
+    const td = el("td", "No days logged");
+    td.colSpan = 2;
+    tr.appendChild(td);
+    daysBody.replaceChildren(tr);
+  }
 
   const pills = [
     `LIVE: ${d.live}`,
     `AutoTrading: ${d.trade_allowed}`,
     `KILL: ${d.kill_file}`,
     `london_orb: $20 risk`,
-    `nas_overnight: ${d.strategies.nas_overnight.armed ? "armed" : "idle"}`,
+    `nas_overnight: ${d.strategies && d.strategies.nas_overnight && d.strategies.nas_overnight.armed ? "armed" : "idle"}`,
     `Error: ${d.orb_error || "none"}`,
   ];
-  document.getElementById("health-pills").innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join("");
+  document.getElementById("health-pills").replaceChildren(
+    ...pills.map(p => el("span", p, "pill"))
+  );
 
-  document.getElementById("rej-body").innerHTML = d.rejections.slice(0, 5).map(r =>
-    `<tr><td>${r.symbol}</td><td>${(r.reasons || []).join(", ")}</td></tr>`
-  ).join("") || `<tr><td colspan="2">None</td></tr>`;
+  const rejBody = document.getElementById("rej-body");
+  const rejRows = Array.isArray(d.rejections) ? d.rejections.slice(0, 5) : [];
+  if (rejRows.length) {
+    rejBody.replaceChildren(...rejRows.map(r => {
+      const tr = document.createElement("tr");
+      tr.append(
+        el("td", r.symbol ?? "--"),
+        el("td", Array.isArray(r.reasons) ? r.reasons.join(", ") : "")
+      );
+      return tr;
+    }));
+  } else {
+    const tr = document.createElement("tr");
+    const td = el("td", "None");
+    td.colSpan = 2;
+    tr.appendChild(td);
+    rejBody.replaceChildren(tr);
+  }
 
-  document.getElementById("trades-body").innerHTML = d.recent_trades.map(t =>
-    `<tr><td>${(t.exit_utc || "").slice(0, 16).replace("T", " ")}</td><td>${t.symbol}</td><td>${t.side}</td><td>${t.variant}</td><td>${t.lots}</td><td class="${t.usd >= 0 ? "pos" : "neg"}">${fmtUsd(t.usd)}</td><td>${t.R ?? "--"}</td><td>${t.reason}</td></tr>`
-  ).join("") || `<tr><td colspan="8">No trades</td></tr>`;
+  const tradesBody = document.getElementById("trades-body");
+  const tradeRows = Array.isArray(d.recent_trades) ? d.recent_trades : [];
+  if (tradeRows.length) {
+    tradesBody.replaceChildren(...tradeRows.map(t => {
+      const tr = document.createElement("tr");
+      tr.append(
+        el("td", String(t.exit_utc || "").slice(0, 16).replace("T", " ")),
+        el("td", t.symbol ?? "--"),
+        el("td", t.side ?? "--"),
+        el("td", t.variant ?? "--"),
+        el("td", t.lots ?? "--"),
+        el("td", fmtUsd(t.usd), t.usd >= 0 ? "pos" : "neg"),
+        el("td", t.R ?? "--"),
+        el("td", t.reason ?? "--")
+      );
+      return tr;
+    }));
+  } else {
+    const tr = document.createElement("tr");
+    const td = el("td", "No trades");
+    td.colSpan = 8;
+    tr.appendChild(td);
+    tradesBody.replaceChildren(tr);
+  }
 }
 
 async function load() {

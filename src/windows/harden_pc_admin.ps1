@@ -27,8 +27,13 @@ Write-Host "5. Auto-logon after any reboot (so the bot tasks start without you).
 $al = Join-Path $env:TEMP "Autologon64.exe"
 try {
     Invoke-WebRequest -Uri "https://live.sysinternals.com/Autologon64.exe" -OutFile $al -UseBasicParsing
-    Write-Host "   Microsoft Sysinternals Autologon will open: type your Windows password and click Enable (stored encrypted by Windows)."
+    $sig = Get-AuthenticodeSignature -FilePath $al
+    if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "CN=Microsoft Corporation") {
+        Remove-Item -Path $al -Force -ErrorAction SilentlyContinue
+        throw "Authenticode signature check failed (Status=$($sig.Status), Signer=$($sig.SignerCertificate.Subject))"
+    }
+    Write-Host "   Microsoft Sysinternals Autologon verified. Type your Windows password and click Enable (stored encrypted by Windows)."
     Start-Process -FilePath $al -ArgumentList "/accepteula" -Wait
-} catch { Write-Host "   Could not download Autologon: $($_.Exception.Message)" }
+} catch { Write-Host "   Could not download/verify Autologon: $($_.Exception.Message)" }
 
 Write-Host "Done. Optional: in BIOS set 'Restore on AC Power Loss' = Power On."
