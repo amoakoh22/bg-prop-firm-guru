@@ -1,0 +1,46 @@
+#!/bin/sh
+# Local pre-commit guard: blocks staged additions containing private keys,
+# API tokens, plaintext Password= assignments, or unmasked operational IPs/logins.
+# Enable locally with: git config core.hooksPath .githooks
+
+set -eu
+
+STAGED=$(git diff --cached -U0 -- . ':!.githooks/pre-commit' | grep -E '^\+[^+]' || true)
+[ -z "$STAGED" ] && exit 0
+
+FAIL=0
+
+check_pattern() {
+  label="$1"
+  pattern="$2"
+  if printf '%s\n' "$STAGED" | grep -E -q "$pattern"; then
+    echo "BLOCKED [pre-commit]: Possible $label detected in staged diff." >&2
+    FAIL=1
+  fi
+}
+
+# 1. Private keys
+check_pattern "private key material" 'BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY'
+
+# 2. API tokens / secrets
+check_pattern "API token or PAT" '(ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|nvapi-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})'
+
+# 3. Plaintext Password= assignments (ignore placeholders like <...>, empty, or env/var refs)
+if printf '%s\n' "$STAGED" | grep -E -i '^[+][[:space:]]*(Proxy)?Password[[:space:]]*=[[:space:]]*[^[:space:]<$"'"'"']' | grep -E -vq '(<|>|\$env:|\$v\.)'; then
+  echo "BLOCKED [pre-commit]: Non-placeholder Password= assignment detected in staged diff." >&2
+  FAIL=1
+fi
+
+# 4. Unmasked SSH root@<ipv4> or hardcoded MT5 Login=<6+ digits> (excluding synthetic 100001)
+check_pattern "unmasked SSH IPv4 host" 'root@([0-9]{1,3}\.){3}[0-9]{1,3}'
+if printf '%s\n' "$STAGED" | grep -E 'Login[[:space:]]*=[[:space:]]*[0-9]{6,}' | grep -vq '100001'; then
+  echo "BLOCKED [pre-commit]: Hardcoded MT5 Login=<digits> detected in staged diff (use <BG_MT5_LOGIN> or env var)." >&2
+  FAIL=1
+fi
+
+if [ "$FAIL" -ne 0 ]; then
+  echo "Commit aborted by .githooks/pre-commit. Mask sensitive data before committing." >&2
+  exit 1
+fi
+
+exit 0

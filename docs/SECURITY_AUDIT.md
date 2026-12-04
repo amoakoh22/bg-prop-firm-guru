@@ -12,8 +12,8 @@
 
 - **Critical Findings:** 0
 - **High Findings:** 0
-- **Medium Findings:** 4 (2 fixed in this pass, 2 require owner decision)
-- **Low Findings:** 4 (3 fixed in this pass, 1 requires owner decision)
+- **Medium Findings:** 4 (4 fixed in this pass; `bg-terminal` branch protection noted separately)
+- **Low Findings:** 4 (3 fixed in this pass, 1 documented)
 
 ### Verified Passing Controls
 - **No leaked credentials, private keys, or API tokens** were found in tracked files across `amoakoh22/bg-prop-firm-guru` or `amoakoh22/bg-terminal`.
@@ -35,9 +35,9 @@
 | ID | Finding | Location | Status |
 |---|---|---|---|
 | **M-1** | **DOM XSS via unescaped `innerHTML` interpolation.** `app.js` interpolated `d.orb_error`, `r.day`, `r.symbol`, `r.reasons`, and `t.*` trade fields directly into `innerHTML`. If an error string or external JSON payload contained HTML/JS, it would execute in the dashboard origin. | `src/windows/dashboard/app.js`, `C:\BG\bot\dashboard\app.js` | **Fixed** — refactored both copies to use `document.createElement`, `document.createElementNS`, `textContent`, and `replaceChildren`; zero `innerHTML` remains. |
-| **M-2** | **Overly broad NTFS ACL on MT5 credential cache (`accounts.dat`).** `C:\MT5\BlueGuardian\config\accounts.dat` inherits `BUILTIN\Users:(I)(RX)` and `NT AUTHORITY\Authenticated Users:(I)(M)` from `C:\MT5`, allowing any local Windows user to read or modify the file. | `C:\MT5\BlueGuardian\config\accounts.dat` | **Owner Decision** — left untouched during live trading session; see remediation command below. |
+| **M-2** | **Overly broad NTFS ACL on MT5 credential cache (`accounts.dat`) and bot config/state files.** `C:\MT5\BlueGuardian\config\accounts.dat` and `C:\BG\bot\{config.json,state.json,orb_state.json,vault_load.ps1}` inherited `BUILTIN\Users:(I)(RX)` and `NT AUTHORITY\Authenticated Users:(I)(M)`. | `C:\MT5\BlueGuardian\config\accounts.dat`, `C:\Users\KOJO\.agents-secrets`, `C:\BG\bot\` | **Fixed** — tightened NTFS ACLs (`icacls /inheritance:r`) removing `Users`, `Authenticated Users`, and `Everyone`; `.agents-secrets` restricted to `SAMUEL-AMOAKOH\KOJO:(OI)(CI)(F)`, and `accounts.dat` + bot config/state/vault loader restricted to `SAMUEL-AMOAKOH\KOJO:(F)` + `NT AUTHORITY\SYSTEM:(F)`. Verified live `BG Bot` remained `Running` (`summary_age_s < 30`). |
 | **M-3** | **Unverified executable download run as Administrator.** `harden_pc_admin.ps1` downloaded `https://live.sysinternals.com/Autologon64.exe` into `%TEMP%` and executed it without Authenticode signature verification. | `src/windows/harden_pc_admin.ps1` | **Fixed** — added `Get-AuthenticodeSignature` check requiring `Valid` status signed by `CN=Microsoft Corporation` before execution. |
-| **M-4** | **No branch protection on `main` (both public repos).** `gh api repos/amoakoh22/{repo}/branches/main/protection` returned `404 Branch not protected` for both `bg-prop-firm-guru` and `bg-terminal`. | `amoakoh22/bg-prop-firm-guru`, `amoakoh22/bg-terminal` | **Owner Decision** — enable branch protection on `bg-prop-firm-guru` `main` (requiring `secret-scan`, `bandit`, and `test` checks). Note: `dashboard_publish.ps1` currently force-pushes to `bg-terminal` `main`; switch it to normal push (or `gh-pages`) before protecting `bg-terminal`. |
+| **M-4** | **No branch protection on `main` (both public repos).** `gh api repos/amoakoh22/{repo}/branches/main/protection` returned `404 Branch not protected` for both `bg-prop-firm-guru` and `bg-terminal`. | `amoakoh22/bg-prop-firm-guru`, `amoakoh22/bg-terminal` | **Fixed (`bg-prop-firm-guru`)** — enabled GitHub branch protection on `amoakoh22/bg-prop-firm-guru` `main` requiring `secret-scan`, `bandit`, and `test` checks, and blocking force-pushes and branch deletion. (`bg-terminal` remains unprotected until `dashboard_publish.ps1` switches from force-push to normal push.) |
 
 ### Low
 
@@ -64,6 +64,17 @@
 5. **Masked operational metadata in HEAD (`L-3`)**:
    - Replaced all tracked occurrences of droplet IP (`<DROPLET_IP>`), home IP (`<HOME_IP>`), order ID (`<ORDER_ID>`), Exness login (`<EXNESS_LOGIN>`), Blue Guardian MT5 login (`<BG_MT5_LOGIN>`), and SSH key path (`<SSH_KEY_PATH>`), verified at 0 hits via `git grep`.
    - Made `src/bot/observer.py`, `src/windows/observer.py`, `src/bot/autotrade_watchdog.py`, `src/windows/autotrade_watchdog_win.py`, and `src/windows/bg_status.py` env-driven via `BG_MT5_LOGIN` (default synthetic fixture `100001`) so `amoakoh22/bg-prop-firm-guru` can remain public with all unit tests passing.
+6. **GitHub Actions Supply-Chain Pinning**:
+   - Pinned every `uses:` action in `.github/workflows/ci.yml` (`actions/checkout`, `actions/setup-python`, `gitleaks/gitleaks-action`) to its exact 40-character commit SHA and added `persist-credentials: false` on all checkout steps.
+7. **Local Pre-Commit Secret & Metadata Guard**:
+   - Added `.githooks/pre-commit` blocking staged diffs with private keys, API tokens (`ghp_`, `gho_`, `github_pat_`, `sk-`, `nvapi-`, `AKIA`), plaintext `Password=` values, or unmasked SSH IPs / MT5 logins, and enabled locally via `git config core.hooksPath .githooks`.
+8. **Windows Encryption Verification & NTFS ACL Tightening (`M-2`)**:
+   - Verified `C:\Users\KOJO\.agents-secrets\bg_vault.clixml` stores credentials exclusively in DPAPI-encrypted `SecureString` (`<SS>`) XML nodes (2 encrypted nodes, zero plaintext).
+   - Tightened NTFS ACLs (`icacls /inheritance:r`) removing `BUILTIN\Users`, `NT AUTHORITY\Authenticated Users`, and `Everyone` on `C:\Users\KOJO\.agents-secrets`, `C:\MT5\BlueGuardian\config\accounts.dat`, and `C:\BG\bot\{config.json,state.json,orb_state.json,vault_load.ps1}`.
+   - Note: `state.json` and `orb_state.json` are atomically replaced via `os.replace()` on bot cycles (inheriting `C:\BG\bot` parent ACL); `config.json`, `vault_load.ps1`, `accounts.dat`, and `.agents-secrets` retain their explicit ACLs permanently.
+   - BitLocker status query (`Get-BitLockerVolume` / `manage-bde -status`) requires Administrator elevation; verify BitLocker / Windows Device Encryption is enabled on `C:` in an elevated PowerShell prompt.
+9. **GitHub Branch Protection (`M-4`)**:
+   - Enabled branch protection on `amoakoh22/bg-prop-firm-guru` `main` requiring `secret-scan`, `bandit`, and `test` status checks, and blocking force-pushes and branch deletion.
 
 ---
 
@@ -71,13 +82,10 @@
 
 1. **Optional git history rewrite (`L-3` follow-up)**:
    - All operational metadata is now masked in `HEAD`. If you also want those strings purged from older git commits in `amoakoh22/bg-prop-firm-guru`, a history rewrite (`git filter-repo` + force-push) can be performed on request.
-2. **Branch protection & GitHub Advanced Security toggles (`M-4`)**:
-   - Enable branch protection on `amoakoh22/bg-prop-firm-guru` `main` requiring status checks `secret-scan`, `bandit`, and `test`, and disallowing force pushes.
+2. **BitLocker / Device Encryption & GitHub Advanced Security toggles**:
+   - In an elevated PowerShell prompt, run `manage-bde -status C:` to confirm full-disk encryption is active on `C:`.
    - Optionally enable `secret_scanning_non_provider_patterns` and `secret_scanning_validity_checks` in GitHub Repository Settings -> Code security.
-3. **Tighten `accounts.dat` NTFS ACL (`M-2`)**:
-   - During a maintenance window, restrict `C:\MT5\BlueGuardian\config\accounts.dat` to `SAMUEL-AMOAKOH\KOJO` and `SYSTEM`:
-     ```powershell
-     icacls "C:\MT5\BlueGuardian\config\accounts.dat" /inheritance:r /grant:r "SAMUEL-AMOAKOH\KOJO:(F)" "NT AUTHORITY\SYSTEM:(F)"
-     ```
+3. **`bg-terminal` branch protection (`M-4` follow-up)**:
+   - Update `dashboard_publish.ps1` to use normal `git push` instead of `--force` before enabling branch protection on `amoakoh22/bg-terminal` `main`.
 4. **Sanitize `orb_error` in `dashboard_build.py` (optional defense-in-depth)**:
    - Consider stripping Windows paths or truncating `orb_error` to error type only before writing `data.json` so internal host paths are never published to `amoakoh22/bg-terminal`.
