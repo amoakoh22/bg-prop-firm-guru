@@ -1,6 +1,6 @@
 # BG Prop Firm Guru — Antigravity migration package
 
-**What it is:** the live trading brain for Samuel Amoakoh's **Blue Guardian $5K 1 Step Nano** account (MT5 login **619761**, server **BlueGuardian-Server**, Order #997029). A Python strategy bot drives MT5 through the `MetaTrader5` Python API, trades two original strategies with hard Blue Guardian rule guards, and an agent routine monitors it 4× per weekday and reports to Samuel. Goal: pass the $5,500 target (then funded payouts) sustainably, to pay for tooling and for Samuel.
+**What it is:** the live trading brain for Samuel Amoakoh's **Blue Guardian $5K 1 Step Nano** account (MT5 login **<BG_MT5_LOGIN>**, server **BlueGuardian-Server**, Order #<ORDER_ID>). A Python strategy bot drives MT5 through the `MetaTrader5` Python API, trades two original strategies with hard Blue Guardian rule guards, and an agent routine monitors it 4× per weekday and reports to Samuel. Goal: pass the $5,500 target (then funded payouts) sustainably, to pay for tooling and for Samuel.
 
 Package built Mon Nov 16, 2026 (Africa/Accra, UTC+0). Nothing live was changed.
 
@@ -28,7 +28,7 @@ Full rules: `GEMINI.md` / `AGENTS.md` (identical).
 | Blue Guardian live trading monitor | `CRON_TZ=Africa/Accra 30 9,12,15,22 * * 1-5` (09:30, 12:30, 15:30, 22:30 Mon–Fri; ran with ±15 min flex, typically :39) | QUIET unless a trade opened/closed, something broke, or it is the 22:30 daily summary. Read-only; may only restart the bot. |
 Definition: `automations/blue-guardian-live-monitor.md`.
 
-## Services on the DigitalOcean droplet (207.154.249.136) today
+## Services on the DigitalOcean droplet (<DROPLET_IP>) today
 | Unit | What |
 |---|---|
 | `mt5.service` | MT5 terminal under Wine + Xvfb (`/opt/mt5/start-mt5.sh`, user `mt5`, portable, `safe-start.ini` with login/server only) |

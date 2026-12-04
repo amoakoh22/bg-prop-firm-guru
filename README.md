@@ -2,7 +2,7 @@
 
 Planned private repo **Catalpa-Automations/bg-prop-firm-guru** (local only — not created on GitHub, not pushed).
 
-Live algorithmic trader for Samuel Amoakoh's **Blue Guardian $5K 1 Step Nano** account (MT5 login 619761, BlueGuardian-Server), strategies `london_orb` (EURUSD, US30) and `nas_overnight` (NAS100), with hard Blue Guardian rule guards. Currently runs on a DigitalOcean droplet under Wine; migrating to Samuel's Windows PC under Google Antigravity.
+Live algorithmic trader for Samuel Amoakoh's **Blue Guardian $5K 1 Step Nano** account (MT5 login <BG_MT5_LOGIN>, BlueGuardian-Server), strategies `london_orb` (EURUSD, US30) and `nas_overnight` (NAS100), with hard Blue Guardian rule guards. Currently runs on a DigitalOcean droplet under Wine; migrating to Samuel's Windows PC under Google Antigravity.
 
 | Folder | Contents |
 |---|---|

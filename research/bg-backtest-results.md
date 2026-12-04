@@ -10,7 +10,7 @@ Headline baseline: **3982 closed trades, 35.18% wins, PF 0.79, -576.42R / $-588.
 
 ## What was actually retrieved
 
-Read-only MT5 API access reused account 619761 @ BlueGuardian-Server on the droplet. No order/order modification, symbol-selection, AutoTrading, account, firewall, service or Binance changes. Scripts/data and computations are on the box. The first export stopped when an unselected cross lacked a current tick; the supplemental export safely omitted that unnecessary tick-based margin call and completed all nine symbols. No trading access was enabled.
+Read-only MT5 API access reused account <BG_MT5_LOGIN> @ BlueGuardian-Server on the droplet. No order/order modification, symbol-selection, AutoTrading, account, firewall, service or Binance changes. Scripts/data and computations are on the box. The first export stopped when an unselected cross lacked a current tick; the supplemental export safely omitted that unnecessary tick-based margin call and completed all nine symbols. No trading access was enabled.
 
 H1/H4: approximately two years of broker bars. M5: capped at100,000 bars per instrument, giving a common executable-price window **2025-07-07 18:15 Africa/Accra to 2026-11-07 00:00 Africa/Accra**. M1:100,000 bars per symbol, mostly late July/early August2026 onward. The terminal returned invalid-parameter errors for oversized90-day M1 requests; smaller14-day requests succeeded without changing terminal configuration. No missing early M1 history was fabricated.
 

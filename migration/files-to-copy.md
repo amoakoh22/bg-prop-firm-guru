@@ -28,6 +28,6 @@
 - `/opt/mt5/wineprefix/` (Wine prefix; contains the terminal's saved credentials `accounts.dat` and broker data) — install MT5 fresh on Windows and log in by hand.
 - `/opt/mt5/secrets/`, any `accounts.dat`, `common.ini.bak`, the Blue Guardian credentials email.
 - `/workspace/secrets/nvidia_api_key.txt` → set env var `NVIDIA_API_KEY` yourself on the PC.
-- `/home/box/.ssh/binance_droplet` (SSH private key) — use your own key.
+- `<SSH_KEY_PATH>` (SSH private key) — use your own key.
 - Anything under `/opt/binance-bot`.
 - `bot-backup-*` folders and `london_orb.py.pre80` on the droplet (older versions).

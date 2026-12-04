@@ -20,7 +20,8 @@ def main(wait=True):
         return
     if os.path.exists(FLAG):log(event='still_false_after_one_toggle_no_retry');return
     env=dict(os.environ,DISPLAY=open('/opt/mt5/logs/display').read().strip(),XAUTHORITY=open('/opt/mt5/logs/xauthority-path').read().strip())
-    w=subprocess.run(['xdotool','search','--name','619761'],capture_output=True,text=True,env=env).stdout.split()
+    login_str=os.environ.get('BG_MT5_LOGIN','100001')
+    w=subprocess.run(['xdotool','search','--name',login_str],capture_output=True,text=True,env=env).stdout.split()
     if not w:log(event='terminal_window_not_found');return
     open(FLAG,'w').write(str(time.time()))
     subprocess.run(['xdotool','key','--window',w[0],'ctrl+e'],capture_output=True,env=env)

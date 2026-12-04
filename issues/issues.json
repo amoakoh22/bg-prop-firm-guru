@@ -1,7 +1,7 @@
 [
   {
     "title": "Cut over live trader from droplet to Windows PC (Antigravity)",
-    "body": "Follow migration/migration-steps.md: PC setup, paper shadow with LIVE=false, weekend cutover while flat, Samuel stops mt5-bot.service on the droplet, then LIVE=true on PC + Algo Trading on. Exactly one LIVE bot at any time (double-order risk).\n\nAcceptance: bg_status.py on PC shows LIVE, identity 619761@BlueGuardian-Server, anchor/high carried over; droplet mt5-bot.service inactive+disabled.",
+    "body": "Follow migration/migration-steps.md: PC setup, paper shadow with LIVE=false, weekend cutover while flat, Samuel stops mt5-bot.service on the droplet, then LIVE=true on PC + Algo Trading on. Exactly one LIVE bot at any time (double-order risk).\n\nAcceptance: bg_status.py on PC shows LIVE, identity <BG_MT5_LOGIN>@BlueGuardian-Server, anchor/high carried over; droplet mt5-bot.service inactive+disabled.",
     "labels": [
       "migration",
       "ops",

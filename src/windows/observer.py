@@ -16,6 +16,9 @@ import os
 # Windows port: Blue Guardian terminal path from env (keep it separate from the Exness terminal!)
 MT5_PATH=os.environ.get('BG_MT5_PATH',r'C:\Program Files\MetaTrader 5\terminal64.exe')
 MT5_PORTABLE=os.environ.get('BG_MT5_PORTABLE','1')=='1'
+EXPECTED_LOGIN=int(os.environ.get('BG_MT5_LOGIN','100001'))
+EXPECTED_SERVER=os.environ.get('BG_MT5_SERVER','BlueGuardian-Server')
+EXPECTED_ID=f'{EXPECTED_LOGIN}@{EXPECTED_SERVER}'
 STOP=False
 MODE='PAPER'
 
@@ -39,11 +42,11 @@ def event(log,kind,**kw):
 
 def cycle(api,cfg,s,log,now):
     validate_config(cfg)
-    if s.get('identity') not in (None,'619761@BlueGuardian-Server'):raise ValueError('State identity mismatch')
-    s['identity']='619761@BlueGuardian-Server'
+    if s.get('identity') not in (None,EXPECTED_ID):raise ValueError('State identity mismatch')
+    s['identity']=EXPECTED_ID
     a=api.account_info();t=api.terminal_info()
     if not a or not t or not t.connected:raise RuntimeError('MT5 disconnected')
-    if a.login!=619761 or a.server!='BlueGuardian-Server' or a.currency!='USD':raise RuntimeError('Wrong account/server/currency')
+    if a.login!=EXPECTED_LOGIN or a.server!=EXPECTED_SERVER or a.currency!='USD':raise RuntimeError('Wrong account/server/currency')
     positions=api.positions_get();orders=api.orders_get()
     if positions is None or orders is None:raise RuntimeError('Position/order snapshot unavailable')
     reasons=[]

@@ -6,7 +6,7 @@ import observer
 from mt5_readonly import ReadOnly
 class Fake:
  def __getattr__(self,name):raise AssertionError('Unexpected API call '+name)
- def account_info(self):return N(login=619761,server='BlueGuardian-Server',currency='USD',balance=5000,equity=5000,margin=0)
+ def account_info(self):return N(login=observer.EXPECTED_LOGIN,server='BlueGuardian-Server',currency='USD',balance=5000,equity=5000,margin=0)
  def terminal_info(self):return N(connected=True,trade_allowed=False)
  def positions_get(self):return []
  def orders_get(self):return []

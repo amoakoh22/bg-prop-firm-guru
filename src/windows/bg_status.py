@@ -61,7 +61,9 @@ if not a.no_mt5:
         else:
             ac = api.account_info(); ti = api.terminal_info()
             out['identity'] = f'{ac.login}@{ac.server}'
-            if ac.login != 619761 or ac.server != 'BlueGuardian-Server': out['IDENTITY_MISMATCH'] = True
+            expected_login = int(os.environ.get('BG_MT5_LOGIN', '100001'))
+            expected_server = os.environ.get('BG_MT5_SERVER', 'BlueGuardian-Server')
+            if ac.login != expected_login or ac.server != expected_server: out['IDENTITY_MISMATCH'] = True
             out.update(balance=ac.balance, equity=ac.equity, margin=ac.margin, terminal_trade_allowed=ti.trade_allowed)
             out['positions'] = [dict(symbol=p.symbol, type='buy' if p.type == 0 else 'sell', lots=p.volume, price_open=p.price_open,
                                      sl=p.sl, tp=p.tp, profit=p.profit, magic=p.magic, ticket=p.ticket) for p in (api.positions_get() or [])]

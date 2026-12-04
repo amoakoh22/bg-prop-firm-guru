@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Windows port of autotrade_watchdog.py. Same logic: Ctrl+E (Algo Trading) is a TOGGLE, so it is pressed only when
 the fresh bot summary shows trade_allowed False while LIVE is true, at most once per incident.
-Targets ONLY the window whose title contains 619761 (the Blue Guardian terminal) — never the Exness terminal.
+Targets ONLY the window whose title contains BG_MT5_LOGIN (the Blue Guardian terminal) — never the Exness terminal.
 Requires: pip install pywinauto.  Run every 2 minutes from Task Scheduler (task "BG AutoTrading Watchdog")."""
 import json, time, glob, os, sys
 B = os.environ.get('BG_BOT_DIR', os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +21,8 @@ def main():
         return
     if os.path.exists(FLAG): log(event='still_false_after_one_toggle_no_retry'); return
     from pywinauto import Desktop
-    wins = [w for w in Desktop(backend='win32').windows() if '619761' in (w.window_text() or '')]
+    login_str = os.environ.get('BG_MT5_LOGIN', '100001')
+    wins = [w for w in Desktop(backend='win32').windows() if login_str in (w.window_text() or '')]
     if not wins: log(event='terminal_window_not_found'); return
     open(FLAG, 'w').write(str(time.time()))
     w = wins[0]; w.set_focus(); w.type_keys('^e')

@@ -1,7 +1,7 @@
 # Blue Guardian generic dry-run infrastructure — strategy unset
 Samuel changed the plan: the EMA strategy and its backtest have been removed. The future strategy must be ported from his existing Fx TRADER bot. This release is ONLY an account-bound read-only risk monitor/service skeleton, not a trading bot and not a functioning strategy.
 
-Account 619761 / BlueGuardian-Server only. LIVE must be boolean false; true refuses startup. No execution adapter, orders, position modifications, EA attachment or AutoTrading changes. The MT5 API is wrapped in a read-only function allowlist. Each 15-second check records strategy_pending_fx_trader_port and signal=null. Symbols and conservative quote/session guards remain defaults for later review; they are not a new trading strategy.
+Account <BG_MT5_LOGIN> / BlueGuardian-Server only. LIVE must be boolean false; true refuses startup. No execution adapter, orders, position modifications, EA attachment or AutoTrading changes. The MT5 API is wrapped in a read-only function allowlist. Each 15-second check records strategy_pending_fx_trader_port and signal=null. Symbols and conservative quote/session guards remain defaults for later review; they are not a new trading strategy.
 
 Kept generic infrastructure:
 - higher balance/equity daily reset baseline at fixed 22:00 Africa/Accra; unknown anchor fails closed. A continuously observed flat unchanged account across reset establishes the anchor (otherwise it remains unknown). Daily stop latch at minus $130, firm floor minus $200.

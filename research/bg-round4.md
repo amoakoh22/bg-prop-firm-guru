@@ -17,7 +17,7 @@ Published funded conditions checked on 2026-11-08:
 - 100% split is an optional checkout add-on, assumed as instructed; Nano defaults to a seven-day payout cycle. Minimum withdrawal $100 crypto or $500 Rise. The linked payout page states a **3% processing fee**, so a $100 withdrawal is conservatively valued at $97 cash, not $100.
 - Best day must remain **strictly below 50%** of total profit. Once profit reaches $300 and trailing drawdown locks at initial balance, a **$50 withdrawal buffer** must remain. It is not necessary to reach $300 before withdrawing.
 - Funded opening/closing around high-impact news is restricted ±5 minutes, including FOMC. Our market tape does not certify those profits as payable.
-- Generic EAs are allowed, but the same page prohibits third parties managing or executing trades on the trader’s behalf. This does **not** settle whether this autonomous-bot arrangement is permitted. Written account-specific clarification remains important. Published current terms are not proof of the contract version attached to Order #997029.
+- Generic EAs are allowed, but the same page prohibits third parties managing or executing trades on the trader’s behalf. This does **not** settle whether this autonomous-bot arrangement is permitted. Written account-specific clarification remains important. Published current terms are not proof of the contract version attached to Order #<ORDER_ID>.
 
 **Correct equations**, with F=$21.46 and V=net present cash value conditional on passing:
 ```text

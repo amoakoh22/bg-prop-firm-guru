@@ -2,7 +2,7 @@
 
 > For agentic workers: use subagent-driven-development or executing-plans to implement this plan task by task. This document authorizes no implementation, service change or trade.
 
-**Goal:** Preserve Samuel's existing Fx TRADER decision and learning system while adapting its data, accounting and safeguards to Blue Guardian account 619761, $5,000 1 Step Nano.
+**Goal:** Preserve Samuel's existing Fx TRADER decision and learning system while adapting its data, accounting and safeguards to Blue Guardian account <BG_MT5_LOGIN>, $5,000 1 Step Nano.
 
 **Architecture:** An isolated, versioned fork of the four verified Fx TRADER scripts, fed broker MT5 quotes and bars, with a separate deterministic Nano compliance layer and immutable decision/deal journal. Read-only research and replay precede paper evaluation; execution is a separately reviewed, permission-gated component, not a configuration toggle.
 
@@ -22,7 +22,7 @@
 
 ### Execution location and schedule
 
-Fx TRADER (formerly Money MAKING, agent c737de88-5e24-4432-ac63-9815012ab41a) executes Exness Real account 223914937 via a browser agent using the MT5 web terminal, https://my.exness.com/webtrading/. The Python scripts print signals; they do NOT submit broker orders. The agent routine reads positions/history, journals closes, calls decide.py, and places selected orders through the browser.
+Fx TRADER (formerly Money MAKING, agent c737de88-5e24-4432-ac63-9815012ab41a) executes Exness Real account <EXNESS_LOGIN> via a browser agent using the MT5 web terminal, https://my.exness.com/webtrading/. The Python scripts print signals; they do NOT submit broker orders. The agent routine reads positions/history, journals closes, calls decide.py, and places selected orders through the browser.
 
 The export has hourly `10 * * * *`. More recent Fx TRADER transcript confirms the enabled schedule was subsequently split into these Africa/Accra schedules, with ±15-minute flexibility:
 
@@ -34,7 +34,7 @@ This is hourly supervision during the market week, not a continuously executing 
 
 `/workspace/mt5/README.txt`, check.py and out.txt establish that the local Wine Exness attempt failed (IPC timeout; README attributes raw-protocol failure to box egress). No active Wine/MT5 process was found on the box in this inspection. `/home/box/.wine-mt5` is an old installation footprint, not evidence of a currently operating Exness API bot. Its private account/configuration contents were not inspected.
 
-Read-only SSH inventory found the existing Blue Guardian MT5 service active under user mt5, `/opt/mt5`, on 207.154.249.136. It also found an active **read-only generic observer**, `/opt/mt5/bot`, mt5-bot.service; its current README says the earlier EMA strategy was removed, strategy is unset, signal=null, LIVE must be false, and there is no execution adapter. This is not Fx TRADER running on the droplet. I changed none of it.
+Read-only SSH inventory found the existing Blue Guardian MT5 service active under user mt5, `/opt/mt5`, on <DROPLET_IP>. It also found an active **read-only generic observer**, `/opt/mt5/bot`, mt5-bot.service; its current README says the earlier EMA strategy was removed, strategy is unset, signal=null, LIVE must be false, and there is no execution adapter. This is not Fx TRADER running on the droplet. I changed none of it.
 
 ### Authoritative source files
 
@@ -221,7 +221,7 @@ Future isolated workspace: `/workspace/bg-fx-port/`; future server candidate pat
 
 ### Task2 — broker data and exact signal parity
 Files: `data_export.py`, `data_contracts.py`, `signals.py`, `tests/test_signal_parity.py`, `data/manifest.json`.
-- [ ] Use the existing authenticated MT5 session in read-only mode; verify account619761/server before export.
+- [ ] Use the existing authenticated MT5 session in read-only mode; verify account<BG_MT5_LOGIN>/server before export.
 - [ ] Export **1–2 years of broker H1 history for ALL9 symbols**, with >=200H4 bars warm-up, plus M1/ticks where available to resolve exits and2-minute events. Report actual coverage; never fill missing years with invented bars. H1 alone cannot prove intrabar order or duration compliance.
 - [ ] Archive symbol specifications, sessions, bid/ask sample, UTC/server offset, actual spread/commission/swap; perform missing-bar, duplicate, timestamp, OHLC and stale-quote checks.
 - [ ] Build fixtures from current scanner math to test threshold equalities, previous20H extreme exclusion, partialH4, RSI/ATR warm-up, all4 playbooks, exact scores, tie-breaking, .25ATR,2-slot rejection, USDJPY/CAD conversion and gold units.

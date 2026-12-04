@@ -13,7 +13,7 @@
 - **Critical Findings:** 0
 - **High Findings:** 0
 - **Medium Findings:** 4 (2 fixed in this pass, 2 require owner decision)
-- **Low Findings:** 4 (2 fixed in this pass, 2 require owner decision)
+- **Low Findings:** 4 (3 fixed in this pass, 1 requires owner decision)
 
 ### Verified Passing Controls
 - **No leaked credentials, private keys, or API tokens** were found in tracked files across `amoakoh22/bg-prop-firm-guru` or `amoakoh22/bg-terminal`.
@@ -24,7 +24,7 @@
   - `C:\MT5\BlueGuardian\config\common.ini` contains only `Login` and `Server` — no `Password` or proxy credential entries.
   - `%TEMP%\bg_*.ini` contains zero leftover temporary login files.
   - `C:\BG\bot\` contains no plaintext passwords or tokens; `vault_load.ps1` uses Windows user-scoped DPAPI (`Import-Clixml`) and zeroes BSTR memory in a `finally` block.
-- **Account identity & execution guards**: `src/bot/observer.py` and `src/windows/observer.py` strictly enforce `619761@BlueGuardian-Server` + `USD` currency + `mt5_readonly.ReadOnly` allowlist wrapper before any live cycle.
+- **Account identity & execution guards**: `src/bot/observer.py` and `src/windows/observer.py` strictly enforce `<BG_MT5_LOGIN>@BlueGuardian-Server` + `USD` currency + `mt5_readonly.ReadOnly` allowlist wrapper before any live cycle.
 
 ---
 
@@ -45,7 +45,7 @@
 |---|---|---|---|
 | **L-1** | **Missing explicit least-privilege `permissions` block & SAST in CI.** `.github/workflows/ci.yml` lacked a top-level `permissions: contents: read` block and had no Python SAST scanner or Dependabot/SECURITY policy. | `.github/workflows/ci.yml`, `.github/dependabot.yml`, `SECURITY.md` | **Fixed** — added top-level `permissions: contents: read`, Bandit SAST job (`-ll -ii`), `.github/dependabot.yml` (`pip` + `github-actions`), and `SECURITY.md`. |
 | **L-2** | **Broadened explicit ACEs on DPAPI vault file.** `C:\Users\KOJO\.agents-secrets\bg_vault.clixml` had explicit `NT AUTHORITY\SYSTEM:(F)` and `BUILTIN\Administrators:(F)` ACEs alongside `SAMUEL-AMOAKOH\KOJO:(F)`. While DPAPI user-scope encryption prevents decryption by other accounts, tightening the ACL provides defense-in-depth against deletion or tampering. | `C:\Users\KOJO\.agents-secrets\bg_vault.clixml` | **Fixed** — restricted ACL strictly to `SAMUEL-AMOAKOH\KOJO:(F)`. |
-| **L-3** | **Public infrastructure & account metadata in docs/code.** DigitalOcean droplet IP (`207.154.249.136`), SSH root command/key path (`/home/box/.ssh/binance_droplet`), and MT5 login (`619761`) appear in tracked docs and scripts (`docs/how-it-runs.md`, `migration/*.md`, `research/bg-port-plan.md`). | Multiple docs/scripts in `amoakoh22/bg-prop-firm-guru` | **Owner Decision** — decide whether to scrub droplet IP/login metadata or make `bg-prop-firm-guru` private. |
+| **L-3** | **Public infrastructure & account metadata in docs/code.** DigitalOcean droplet IP (`<DROPLET_IP>`), SSH key path (`<SSH_KEY_PATH>`), order ID (`<ORDER_ID>`), Exness login (`<EXNESS_LOGIN>`), and Blue Guardian MT5 login (`<BG_MT5_LOGIN>`) previously appeared in tracked docs and scripts. | Multiple docs/scripts in `amoakoh22/bg-prop-firm-guru` | **Fixed (masked in HEAD)** — replaced all occurrences with placeholders across docs/configs and made `observer.py`, `autotrade_watchdog*.py`, and `bg_status.py` env-driven via `BG_MT5_LOGIN` (defaulting to synthetic fixture `100001`). Note: if removal from older git history commits is also desired, a history rewrite (`git filter-repo` + force-push) can be run on request. |
 | **L-4** | **Legacy `pickle` deserialization in offline research & fallback MT5 path in `bg_status.py`.** `research/bg2/*.py` loads local `.pkl` artifacts via `pickle.load`/`pd.read_pickle` (research-only, never used by the live bot). Separately, `src/windows/bg_status.py` defaults `--mt5-path` to `C:\Program Files\MetaTrader 5\terminal64.exe` if `BG_MT5_PATH` is unset and continues reading after flagging `IDENTITY_MISMATCH` (read-only). | `research/bg2/*.py`, `src/windows/bg_status.py` | **Owner Decision / Documented** — avoid loading untrusted `.pkl` files in `research/bg2`; consider failing closed on `IDENTITY_MISMATCH` in `bg_status.py`. |
 
 ---
@@ -61,13 +61,16 @@
    - Added `SECURITY.md` and `.github/dependabot.yml` (`github-actions` and `pip`).
 4. **Hardened `src/windows/harden_pc_admin.ps1`** to verify the Microsoft Authenticode signature of `Autologon64.exe` before execution.
 
+5. **Masked operational metadata in HEAD (`L-3`)**:
+   - Replaced all tracked occurrences of droplet IP (`<DROPLET_IP>`), home IP (`<HOME_IP>`), order ID (`<ORDER_ID>`), Exness login (`<EXNESS_LOGIN>`), Blue Guardian MT5 login (`<BG_MT5_LOGIN>`), and SSH key path (`<SSH_KEY_PATH>`), verified at 0 hits via `git grep`.
+   - Made `src/bot/observer.py`, `src/windows/observer.py`, `src/bot/autotrade_watchdog.py`, `src/windows/autotrade_watchdog_win.py`, and `src/windows/bg_status.py` env-driven via `BG_MT5_LOGIN` (default synthetic fixture `100001`) so `amoakoh22/bg-prop-firm-guru` can remain public with all unit tests passing.
+
 ---
 
 ## Remaining Owner Decisions
 
-1. **Public repo visibility / droplet IP scrubbing (`L-3`)**:
-   - If the DigitalOcean droplet (`207.154.249.136`) is still active, consider either making `amoakoh22/bg-prop-firm-guru` private or replacing the IP and SSH key paths with placeholders (e.g., `<DROPLET_IP>`, `<SSH_KEY_PATH>`) and rewriting/squashing git history if desired.
-   - Note that `amoakoh22/bg-terminal` can remain public independently for GitHub Pages.
+1. **Optional git history rewrite (`L-3` follow-up)**:
+   - All operational metadata is now masked in `HEAD`. If you also want those strings purged from older git commits in `amoakoh22/bg-prop-firm-guru`, a history rewrite (`git filter-repo` + force-push) can be performed on request.
 2. **Branch protection & GitHub Advanced Security toggles (`M-4`)**:
    - Enable branch protection on `amoakoh22/bg-prop-firm-guru` `main` requiring status checks `secret-scan`, `bandit`, and `test`, and disallowing force pushes.
    - Optionally enable `secret_scanning_non_provider_patterns` and `secret_scanning_validity_checks` in GitHub Repository Settings -> Code security.

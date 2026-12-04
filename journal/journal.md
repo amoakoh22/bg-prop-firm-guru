@@ -1,4 +1,4 @@
-# Journal — Blue Guardian 619761 live results
+# Journal — Blue Guardian <BG_MT5_LOGIN> live results
 
 Times are Africa/Accra (UTC+0). Source: droplet `logs/paper_trades.jsonl` live exits (broker SL/TP closes logged as `broker_close`) cross-checked with the account balance $5,084.21. Trading day = 22:00 Accra reset → 22:00 next day, labelled by the day it ends.
 
