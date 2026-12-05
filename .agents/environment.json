@@ -1,0 +1,3 @@
+{
+  "install": "set -euo pipefail; sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; BG_EXPORT=\"export BG_BOT_DIR=$(pwd)/src/bot\"; grep -qxF \"$BG_EXPORT\" ~/.bashrc || echo \"$BG_EXPORT\" >> ~/.bashrc; grep -vE '^\\s*#|^\\s*$|^MetaTrader5' requirements-cloud.txt > /tmp/requirements-bg-linux.txt; python3 -m pip install --no-input --no-cache-dir -r /tmp/requirements-bg-linux.txt pytest bandit; rm -f /tmp/requirements-bg-linux.txt"
+}
