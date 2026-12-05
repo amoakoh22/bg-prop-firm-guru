@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: C:\MT5-BlueGuardian
-          key: mt5-bg-${{ runner.os }}-v1
+          key: mt5-bg-${{ runner.os }}-v2
 
       - name: Restore private bot state & logs (private cache, never committed)
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -70,17 +70,17 @@ jobs:
           restore-keys: |
             bg-state-
 
-      - name: Install MetaTrader 5 silently (if not cached)
+      - name: Install Blue Guardian MetaTrader 5 silently (if not cached)
         if: steps.mt5-cache.outputs.cache-hit != 'true'
         shell: pwsh
         env:
-          BG_MT5_INSTALLER_URL: ${{ vars.BG_MT5_INSTALLER_URL || 'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe' }}
+          BG_MT5_INSTALLER_URL: ${{ vars.BG_MT5_INSTALLER_URL || 'https://download.mql5.com/cdn/web/blue.guardian.limited/mt5/blueguardian5setup.exe' }}
         run: |
           $ErrorActionPreference = "Stop"
           $mt5Dir = "C:\MT5-BlueGuardian"
           $mt5Exe = Join-Path $mt5Dir "terminal64.exe"
           if (-not (Test-Path $mt5Exe)) {
-            $installer = Join-Path $env:TEMP "mt5setup.exe"
+            $installer = Join-Path $env:TEMP "blueguardian5setup.exe"
             Invoke-WebRequest -Uri $env:BG_MT5_INSTALLER_URL -OutFile $installer
             $proc = Start-Process -FilePath $installer -ArgumentList "/auto", "/path:`"$mt5Dir`"" -PassThru
             $deadline = (Get-Date).AddSeconds(150)
@@ -89,11 +89,11 @@ jobs:
               if ((Test-Path $mt5Exe) -and (Get-Process -Name "terminal64" -ErrorAction SilentlyContinue)) { break }
               Start-Sleep -Seconds 3
             }
-            Get-Process -Name "terminal64","mt5setup","metaeditor64" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process -Name "terminal64","blueguardian5setup","mt5setup","metaeditor64" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Remove-Item $installer -Force -ErrorAction SilentlyContinue
           }
           if (-not (Test-Path $mt5Exe)) {
-            Write-Error "MT5 terminal64.exe was not found at $mt5Exe after install"
+            Write-Error "Blue Guardian MT5 terminal64.exe was not found at $mt5Exe after install"
             exit 1
           }
           Get-Item $mt5Exe | Select-Object FullName, Length

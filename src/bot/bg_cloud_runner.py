@@ -117,30 +117,25 @@ def attach_mt5(mt, mt5_path: str, portable: bool, login_id: int, server: str) ->
         last_err = None
 
         for attempt in range(3):
-            # 1) Try attaching to an already-logged-in terminal
-            ok = mt.initialize(path=mt5_path, timeout=30000, **kw) if mt5_path else mt.initialize(timeout=30000)
-            if ok:
-                info = mt.account_info()
-                if info and info.login == login_id and info.server == server:
-                    log_stdout(f"MT5_ATTACH: connected #{mask_id(login_id)} on {mt5_path}")
-                    return True
-                last_err = f"wrong_account={mask_id(getattr(info, 'login', None))}"
-                if pw:
-                    if mt.login(login=login_id, password=pw, server=server):
-                        info = mt.account_info()
-                        if info and info.login == login_id and info.server == server:
-                            log_stdout(f"MT5_AUTO_LOGIN: re-authenticated #{mask_id(login_id)} on {mt5_path}")
-                            return True
-                    last_err = f"login_failed={mt.last_error()}"
-            else:
-                last_err = f"init_failed={mt.last_error()}"
-                if mt5_path and pw:
-                    if mt.initialize(path=mt5_path, login=login_id, password=pw, server=server, timeout=60000, **kw):
-                        info = mt.account_info()
-                        if info and info.login == login_id and info.server == server:
-                            log_stdout(f"MT5_AUTO_LOGIN: initialized & logged in #{mask_id(login_id)} on {mt5_path}")
-                            return True
+            if mt5_path and pw:
+                if mt.initialize(path=mt5_path, login=login_id, password=pw, server=server, timeout=60000, **kw):
+                    info = mt.account_info()
+                    if info and info.login == login_id and info.server == server:
+                        log_stdout(f"MT5_AUTO_LOGIN: initialized & logged in #{mask_id(login_id)} on {mt5_path}")
+                        return True
+                    last_err = f"wrong_account={mask_id(getattr(info, 'login', None))}"
+                else:
                     last_err = f"init_login_failed={mt.last_error()}"
+            else:
+                ok = mt.initialize(path=mt5_path, timeout=30000, **kw) if mt5_path else mt.initialize(timeout=30000)
+                if ok:
+                    info = mt.account_info()
+                    if info and info.login == login_id and info.server == server:
+                        log_stdout(f"MT5_ATTACH: connected #{mask_id(login_id)} on {mt5_path}")
+                        return True
+                    last_err = f"wrong_account={mask_id(getattr(info, 'login', None))}"
+                else:
+                    last_err = f"init_failed={mt.last_error()}"
             mt.shutdown()
             if attempt < 2:
                 time.sleep(3 * (attempt + 1))
