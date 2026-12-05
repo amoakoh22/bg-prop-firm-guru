@@ -51,7 +51,7 @@ def cycle(api,cfg,s,log,now):
     if cfg.get('PHASE')!='evaluation':reasons.append('funded_news_calendar_not_implemented')
     if [p for p in positions if getattr(p,'magic',0)!=london_orb.MAGIC] or [x for x in orders if getattr(x,'magic',0)!=london_orb.MAGIC]:reasons.append('external_exposure_unreconciled')
     if any(p.sl<=0 or p.tp<=0 for p in positions):reasons.append('external_position_missing_protection')
-    deals=api.history_deals_get(datetime(1970,1,1,tzinfo=timezone.utc),datetime.fromtimestamp(now,timezone.utc))
+    deals=api.history_deals_get(datetime(1970,1,1,tzinfo=timezone.utc),datetime.fromtimestamp(now+86400,timezone.utc))
     hist=history_state(deals,a.balance)
     if hist is None:reasons.append('history_unavailable')
     else:

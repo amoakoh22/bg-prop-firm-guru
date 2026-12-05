@@ -168,10 +168,75 @@ def read_new_live_trades(bot_dir: Path, since_line: int) -> list[dict]:
     return out
 
 
+def fetch_and_export_broker_trades(mt, bot_dir: Path) -> int:
+    """Fetch full MT5 deal history with 4x3s retry + 1-day server-TZ buffer and export scrubbed closed trades."""
+    now = dt.datetime.now(dt.timezone.utc)
+    date_from = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+    date_to = now + dt.timedelta(days=1)
+    deals = []
+    for attempt in range(4):
+        deals = mt.history_deals_get(date_from, date_to) or []
+        if deals:
+            break
+        if attempt < 3:
+            time.sleep(3)
+
+    by_pos: dict[int, list] = {}
+    for d in deals:
+        pos_id = getattr(d, "position_id", 0)
+        if pos_id and getattr(d, "type", -1) in (0, 1):
+            by_pos.setdefault(pos_id, []).append(d)
+
+    magic_map = getattr(london_orb, "MAGICS", {619001: "main_b0_s1.5", 619002: "nas_overnight"})
+    rows = []
+    for _pos_id, pdeals in sorted(by_pos.items(), key=lambda kv: max(getattr(x, "time", 0) for x in kv[1])):
+        ins = [d for d in pdeals if getattr(d, "entry", -1) == 0]
+        outs = [d for d in pdeals if getattr(d, "entry", -1) in (1, 2, 3)]
+        if not ins or not outs:
+            continue
+        din, dout = ins[0], outs[-1]
+        pnl = round(
+            sum(
+                float(getattr(d, "profit", 0.0))
+                + float(getattr(d, "commission", 0.0))
+                + float(getattr(d, "swap", 0.0))
+                + float(getattr(d, "fee", 0.0))
+                for d in pdeals
+            ),
+            2,
+        )
+        t_in = int(getattr(din, "time", 0))
+        t_out = int(getattr(dout, "time", 0))
+        held_s = max(0, t_out - t_in)
+        exit_utc = dt.datetime.fromtimestamp(london_orb.server_to_utc(t_out), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        magic = int(getattr(din, "magic", 0) or getattr(dout, "magic", 0))
+        rows.append(
+            {
+                "event": "exit",
+                "mode": "live",
+                "symbol": str(getattr(dout, "symbol", "")),
+                "side": "buy" if getattr(din, "type", 0) == 0 else "sell",
+                "variant": magic_map.get(magic, f"magic_{magic}" if magic else "manual"),
+                "lots": float(getattr(din, "volume", 0.0)),
+                "usd": pnl,
+                "R": None,
+                "reason": "broker_close",
+                "held_s": held_s,
+                "exit_utc": exit_utc,
+            }
+        )
+
+    out_path = bot_dir / "logs" / "broker_trades.jsonl"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(json.dumps(r) for r in rows) + ("\n" if rows else ""), encoding="utf-8")
+    return len(rows)
+
+
 def run_cloud_session(
     *,
     bot_dir: Path,
     dry_run: bool,
+    sync_only: bool = False,
     duration_minutes: float,
     max_cycles: int,
     interval_s: int,
@@ -189,7 +254,7 @@ def run_cloud_session(
 
     cfg = json.loads((bot_dir / "config.json").read_text(encoding="utf-8"))
     validate_config(cfg)
-    effective_live = (cfg.get("LIVE") is True) and (not dry_run)
+    effective_live = (cfg.get("LIVE") is True) and (not dry_run) and (not sync_only)
     cfg["LIVE"] = effective_live
 
     if mt5_path and os.path.exists(mt5_path):
@@ -210,6 +275,10 @@ def run_cloud_session(
     api = ReadOnly(mt)
     for sym in list(london_orb.SYMBOLS) + [london_orb.NAS]:
         api.symbol_select(sym, True)
+
+    # Warm up MT5 deal history with 4x3s retry + server-TZ buffer before first cycle
+    synced_trades = fetch_and_export_broker_trades(mt, bot_dir)
+    log_stdout(f"HISTORY_SYNC closed_trades={synced_trades}")
 
     observer.ROOT = bot_dir
     observer.EXPECTED_LOGIN = login_id
@@ -233,15 +302,16 @@ def run_cloud_session(
     signal.signal(signal.SIGTERM, _handle_stop)
     signal.signal(signal.SIGINT, _handle_stop)
 
-    deadline = time.monotonic() + max(0.0, duration_minutes) * 60.0 if duration_minutes > 0 else None
+    deadline = time.monotonic() + max(0.0, duration_minutes) * 60.0 if (duration_minutes > 0 and not sync_only) else None
+    effective_max_cycles = 1 if sync_only else max_cycles
     cycles_done = 0
     initial_live_lines = read_live_trade_count(bot_dir)
     last_summary = None
     consecutive_errors = 0
 
     log_stdout(
-        f"SESSION_START mode={observer.MODE} dry_run={dry_run} "
-        f"duration_min={duration_minutes} max_cycles={max_cycles} server={server}"
+        f"SESSION_START mode={observer.MODE} dry_run={dry_run} sync_only={sync_only} "
+        f"duration_min={duration_minutes} max_cycles={effective_max_cycles} server={server}"
     )
 
     try:
@@ -265,11 +335,11 @@ def run_cloud_session(
                     ping_healthcheck(failed=True)
                     return 1
 
-            if max_cycles > 0 and cycles_done >= max_cycles:
+            if effective_max_cycles > 0 and cycles_done >= effective_max_cycles:
                 break
             if deadline is not None and time.monotonic() >= deadline:
                 break
-            if max_cycles == 0 and deadline is None:
+            if effective_max_cycles == 0 and deadline is None:
                 break
 
             sleep_end = time.monotonic() + interval_s
@@ -277,6 +347,10 @@ def run_cloud_session(
                 if deadline is not None and time.monotonic() >= deadline:
                     break
                 time.sleep(min(1.0, max(0.1, sleep_end - time.monotonic())))
+
+        # Refresh exported broker trades at end of session in case any trade closed during run
+        if cycles_done > 1:
+            fetch_and_export_broker_trades(mt, bot_dir)
     finally:
         mt.shutdown()
 
@@ -297,6 +371,7 @@ def run_cloud_session(
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Blue Guardian (Prop Firm Guru) 24/7 Cloud MT5 Runner")
     p.add_argument("--dry-run", action="store_true", help="Force PAPER mode in memory; never place live orders")
+    p.add_argument("--sync-only", action="store_true", help="Connect, sync MT5 history & state for dashboard, place zero orders")
     p.add_argument("--duration-minutes", type=float, default=0.0, help="Run cycles for N minutes (0 = single cycle)")
     p.add_argument("--cycles", type=int, default=0, help="Stop after N cycles (0 = unlimited until duration)")
     p.add_argument("--interval", type=int, default=15, help="Seconds between cycles (default 15)")
@@ -311,6 +386,7 @@ def main(argv=None) -> int:
     return run_cloud_session(
         bot_dir=BOT_DIR,
         dry_run=args.dry_run,
+        sync_only=args.sync_only,
         duration_minutes=args.duration_minutes,
         max_cycles=max_cycles,
         interval_s=max(1, args.interval),

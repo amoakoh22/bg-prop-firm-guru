@@ -17,6 +17,10 @@ on:
         description: "Dry-run only (forces PAPER mode, no live orders, no dashboard publish)"
         type: boolean
         default: true
+      sync_only:
+        description: "Sync MT5 history & publish live dashboard to bg-terminal (zero orders placed)"
+        type: boolean
+        default: false
       duration_minutes:
         description: "Session duration in minutes (0 or 1 for quick single-cycle test)"
         type: number
@@ -128,14 +132,18 @@ jobs:
         run: |
           $argsList = @()
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            if ("${{ inputs.dry_run }}" -eq "true") {
-              $argsList += "--dry-run"
-            }
-            $dur = [double]"${{ inputs.duration_minutes }}"
-            if ($dur -gt 0) {
-              $argsList += @("--duration-minutes", "$dur")
+            if ("${{ inputs.sync_only }}" -eq "true") {
+              $argsList += "--sync-only"
             } else {
-              $argsList += @("--cycles", "1")
+              if ("${{ inputs.dry_run }}" -eq "true") {
+                $argsList += "--dry-run"
+              }
+              $dur = [double]"${{ inputs.duration_minutes }}"
+              if ($dur -gt 0) {
+                $argsList += @("--duration-minutes", "$dur")
+              } else {
+                $argsList += @("--cycles", "1")
+              }
             }
           } else {
             switch ("${{ github.event.schedule }}") {
@@ -152,7 +160,7 @@ jobs:
           exit $rc
 
       - name: Build & publish live dashboard to bg-terminal (optional)
-        if: steps.cfg.outputs.configured == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true)
+        if: steps.cfg.outputs.configured == 'true' && (inputs.sync_only == true || !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true))
         shell: bash
         env:
           BG_BOT_DIR: ${{ github.workspace }}/src/bot
@@ -163,12 +171,18 @@ jobs:
             echo "BG_TERMINAL_TOKEN not set; skipping bg-terminal Pages push."
             exit 0
           fi
-          rm -rf /tmp/bg-terminal
+          rm -rf /tmp/bg-terminal /tmp/bg-runs-backup.json
           git clone --depth 1 "https://x-access-token:${BG_TERMINAL_TOKEN}@github.com/amoakoh22/bg-terminal.git" /tmp/bg-terminal
+          if [ -f /tmp/bg-terminal/data/runs.json ]; then
+            cp /tmp/bg-terminal/data/runs.json /tmp/bg-runs-backup.json
+          fi
           find /tmp/bg-terminal -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
           cp -r src/windows/dashboard/* /tmp/bg-terminal/
           mkdir -p /tmp/bg-terminal/data
           cp -r src/bot/dashboard/data/* /tmp/bg-terminal/data/
+          if [ -f /tmp/bg-runs-backup.json ] && [ ! -f /tmp/bg-terminal/data/runs.json ]; then
+            cp /tmp/bg-runs-backup.json /tmp/bg-terminal/data/runs.json
+          fi
           touch /tmp/bg-terminal/.nojekyll
           cd /tmp/bg-terminal
           git config user.name "bg-bot-cloud[bot]"

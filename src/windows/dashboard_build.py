@@ -50,15 +50,16 @@ def main():
     sum_age = round(time.time() - os.path.getmtime(sums[-1])) if sums else None
     orb = latest_sum.get("orb") or {}
 
-    balance = orb.get("balance") or st.get("last_balance") or 5000.0
-    equity = orb.get("equity") or st.get("last_equity") or balance
+    balance = latest_sum.get("balance") or orb.get("balance") or st.get("last_balance") or 5000.0
+    equity = latest_sum.get("equity") or orb.get("equity") or st.get("last_equity") or balance
     anchor = st.get("anchor")
     high = st.get("high") or 5000.0
     daily_floor = round(anchor - 200.0, 2) if anchor is not None else None
     trailing_floor = round(min(5000.0, max(5000.0, float(high)) - 300.0), 2)
 
     paper_rows = read_jsonl(ROOT / "logs" / "paper_trades.jsonl")
-    live_exits = [r for r in paper_rows if r.get("event") == "exit" and r.get("mode") == "live"]
+    broker_rows = read_jsonl(ROOT / "logs" / "broker_trades.jsonl")
+    live_exits = broker_rows if broker_rows else [r for r in paper_rows if r.get("event") == "exit" and r.get("mode") == "live"]
     live_entries = [r for r in paper_rows if r.get("event") == "entry" and r.get("mode") == "live"]
     rejections = [r for r in paper_rows if r.get("event") == "entry_rejected"][-10:]
 

@@ -94,8 +94,13 @@ def test_dry_run_forces_paper_mode(tmp_path, monkeypatch):
         def symbol_select(self, sym, enable):
             return True
 
+        def history_deals_get(self, frm, to):
+            return []
+
         def shutdown(self):
             pass
+
+    monkeypatch.setattr(bg_cloud_runner.time, "sleep", lambda *_: None)
 
     def fake_cycle(api, c, s, log, now):
         seen_modes.append(c["LIVE"])
@@ -112,3 +117,25 @@ def test_dry_run_forces_paper_mode(tmp_path, monkeypatch):
     )
     assert rc == 0
     assert seen_modes == [False]
+
+
+def test_history_retry_and_export(tmp_path, monkeypatch):
+    calls = {"n": 0}
+    deal_in = SimpleNamespace(position_id=77, type=0, entry=0, symbol="EURUSD", volume=0.1, profit=0.0, commission=-0.5, swap=0.0, fee=0.0, time=1794132000, magic=619001)
+    deal_out = SimpleNamespace(position_id=77, type=1, entry=1, symbol="EURUSD", volume=0.1, profit=25.0, commission=0.0, swap=0.0, fee=0.0, time=1794135600, magic=619001)
+
+    class RetryMT5:
+        def history_deals_get(self, frm, to):
+            calls["n"] += 1
+            if calls["n"] < 2:
+                return []
+            return [deal_in, deal_out]
+
+    monkeypatch.setattr(bg_cloud_runner.time, "sleep", lambda *_: None)
+    n = bg_cloud_runner.fetch_and_export_broker_trades(RetryMT5(), tmp_path)
+    assert n == 1
+    assert calls["n"] == 2
+    exported = json.loads((tmp_path / "logs" / "broker_trades.jsonl").read_text(encoding="utf-8").strip())
+    assert exported["symbol"] == "EURUSD"
+    assert exported["usd"] == 24.5
+    assert exported["variant"] == "main_b0_s1.5"
