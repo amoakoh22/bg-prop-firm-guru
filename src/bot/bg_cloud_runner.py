@@ -233,7 +233,8 @@ def fetch_and_export_broker_trades(mt, bot_dir: Path) -> int:
 
     out_path = bot_dir / "logs" / "broker_trades.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text("\n".join(json.dumps(r) for r in rows) + ("\n" if rows else ""), encoding="utf-8")
+    if rows or not out_path.exists() or out_path.stat().st_size == 0:
+        out_path.write_text("\n".join(json.dumps(r) for r in rows) + ("\n" if rows else ""), encoding="utf-8")
     return len(rows)
 
 
