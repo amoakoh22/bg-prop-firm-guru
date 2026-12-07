@@ -257,8 +257,8 @@ def run_cloud_session(
     effective_live = (cfg.get("LIVE") is True) and (not dry_run) and (not sync_only)
     cfg["LIVE"] = effective_live
 
-    if mt5_path and os.path.exists(mt5_path):
-        ensure_autotrading_ini(mt5_path, enable_experts=effective_live)
+    if effective_live and mt5_path and os.path.exists(mt5_path):
+        ensure_autotrading_ini(mt5_path, enable_experts=True)
 
     if not attach_mt5(mt, mt5_path, portable, login_id, server):
         notify("BG Cloud ERROR", "MT5 attach/login failed on cloud runner.")

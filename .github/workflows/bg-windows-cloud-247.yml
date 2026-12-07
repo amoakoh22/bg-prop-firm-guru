@@ -2,15 +2,17 @@ name: BG Prop Firm Guru Free Cloud 24/7
 
 on:
   schedule:
-    # Africa/Accra is UTC+0 year-round (GitHub Actions cron runs in UTC)
-    # 1) London ORB window (07:55-12:05 UTC = 250m; covers 08:55-12:05 London GMT & BST)
-    - cron: "55 7 * * 1-5"
-    # 2) NAS Overnight exit window (13:25-14:35 UTC = 70m; covers 09:30 NY EDT & EST)
-    - cron: "25 13 * * 1-5"
-    # 3) London ORB time-exit window (19:55-20:10 UTC = 15m; covers 20:00 UTC deadline)
-    - cron: "55 19 * * 1-5"
-    # 4) Accra daily reset (22:00 UTC) + NAS Overnight entry window (21:55-00:20 UTC = 145m; covers 18:15-19:15 NY EDT & EST)
-    - cron: "55 21 * * 0-4"
+    # Africa/Accra is UTC+0 year-round (GitHub Actions cron runs in UTC; off-peak minutes)
+    # 1) London ORB window (07:53-12:03 UTC = 250m; covers 08:55-12:05 London GMT & BST)
+    - cron: "53 7 * * 1-5"
+    # 2) NAS Overnight exit window (13:23-14:33 UTC = 70m; covers 09:30 NY EDT & EST)
+    - cron: "23 13 * * 1-5"
+    # 3) London ORB time-exit window (19:53-20:08 UTC = 15m; covers 20:00 UTC deadline)
+    - cron: "53 19 * * 1-5"
+    # 4) Accra daily reset (22:00 UTC) + NAS Overnight entry window (21:53-00:18 UTC = 145m; covers 18:15-19:15 NY EDT & EST)
+    - cron: "53 21 * * 0-4"
+  repository_dispatch:
+    types: [scheduled-bg]
   workflow_dispatch:
     inputs:
       dry_run:
