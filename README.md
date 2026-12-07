@@ -1,23 +1,26 @@
 # bg-prop-firm-guru
 
-Planned private repo **Catalpa-Automations/bg-prop-firm-guru** (local only — not created on GitHub, not pushed).
+Live autonomous algorithmic trader for Samuel Amoakoh's **Blue Guardian \$5K 1-Step Nano** account (MT5 login `<BG_MT5_LOGIN>`, `BlueGuardian-Server`), running strategies `london_orb` (`EURUSD`, `US30`) and `nas_overnight` (`NAS100`) with hard Blue Guardian prop-firm risk guards.
 
-Live algorithmic trader for Samuel Amoakoh's **Blue Guardian $5K 1 Step Nano** account (MT5 login <BG_MT5_LOGIN>, BlueGuardian-Server), strategies `london_orb` (EURUSD, US30) and `nas_overnight` (NAS100), with hard Blue Guardian rule guards. Currently runs on a DigitalOcean droplet under Wine; migrating to Samuel's Windows PC under Google Antigravity.
+**Production runtime (Dec 2026+):** 100% free **GitHub Actions `windows-latest` cloud runner** (`.github/workflows/bg-windows-cloud-247.yml` + `src/bot/bg_cloud_runner.py`), triggered on exact session times via `cron-job.org` (`repository_dispatch: scheduled-bg`) with live dashboard sync to [`amoakoh22/bg-terminal`](https://amoakoh22.github.io/bg-terminal/). See **[`HANDOVER.md`](HANDOVER.md)** and **[`docs/how-it-runs.md`](docs/how-it-runs.md)** for full operational details.
 
-| Folder | Contents |
+| Folder / File | Contents |
 |---|---|
-| `src/bot/` | Bot source as deployed on the droplet `/opt/mt5/bot` (Nov 16, 2026), + 58 unit tests |
-| `src/windows/` | Windows port: patched observer (env `BG_MT5_PATH`), read-only `bg_status.py`, Task Scheduler start script, pywinauto AutoTrading watchdog |
-| `src/server/` | systemd units and Wine/Xvfb launch scripts (droplet) |
-| `research/` | All strategy research reports (`bg-*.md`) and `bg2/` ORB/NAS research code (raw market data excluded) |
-| `journal/` | Daily P&L, live trade history (`live-trades.csv`), lessons, log/state snapshots |
-| `migration/` | Antigravity migration package (rules GEMINI.md/AGENTS.md, setup & test prompts, automation, cutover steps, same-PC/Exness research) |
-| `docs/` | How it runs now, plans, roadmap |
-| `issues/issues.json` | Open to-dos/ideas to create as GitHub issues later |
+| `HANDOVER.md` | Complete operational handover for the 24/7 free cloud MT5 architecture, `cron-job.org` schedule, and secrets |
+| `.github/workflows/bg-windows-cloud-247.yml` | 100% free GitHub Actions `windows-latest` cloud runner (official `blueguardian5setup.exe`, `cloud_algo.ini`, private state cache, `bg-terminal` publish) |
+| `.agents/environment.json` | Cloud Linux devbox setup (`numpy`, `pytest`, `bandit`) |
+| `src/bot/` | Core trading engine (`observer.py`, `london_orb.py`, `core.py`, `state.py`, `mt5_readonly.py`), cloud entrypoint (`bg_cloud_runner.py`), + 63 unit tests |
+| `src/windows/` | Dashboard builder (`dashboard_build.py` + `dashboard/`), plus legacy Windows PC scripts (`observer.py`, `bg_status.py`, `autotrade_watchdog_win.py`) |
+| `src/server/` | Legacy DigitalOcean droplet systemd units & Wine/Xvfb launch scripts (archived for reference) |
+| `research/` | Strategy research reports (`bg-*.md`), `bg2/` ORB/NAS research code, and `btc_nn/` |
+| `journal/` | Historical daily P&L, `live-trades.csv`, lessons, and log/state snapshots |
+| `migration/` | Project rules (`AGENTS.md`, `GEMINI.md`) and historical PC migration package |
+| `docs/` | `how-it-runs.md`, `MT5_AUTONOMOUS_LOGIN.md`, `plans.md`, `roadmap.md`, `SECURITY_AUDIT.md` |
+| `issues/issues.json` | Open to-dos and roadmap ideas |
 
-Rules for the project: `migration/AGENTS.md`. Secrets are never committed — env var names only (`NVIDIA_API_KEY`); the MT5 password is never stored anywhere in this repo.
+Rules for the project: `migration/AGENTS.md`. Secrets are never committed — env var / GitHub Secret names only (`BG_MT5_LOGIN`, `BG_MT5_PASSWORD`, `BG_TERMINAL_TOKEN`, `NTFY_TOPIC`, `HC_PING_URL`).
 
-Quick test: `python -m pytest -q src/bot/tests` (needs numpy).
+Quick test: `python -m pytest -q src/bot/tests` (63 unit tests) and `bandit -r src/bot src/windows research/btc_nn -x "*/tests/*" -ll -ii`.
 
 ## Large research archive
 
