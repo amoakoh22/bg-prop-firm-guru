@@ -5,5 +5,12 @@
   "ACCOUNT_CREATED_NOTE": "Purchase date Nov 8, 2026; midnight used conservatively for inactivity warnings",
   "RESET": "22:00 Africa/Accra, fixed UTC+0; verify firm DST interpretation before live",
   "RISK_USD": 20.0,
-  "RISK_NOTE": "london_orb uses RISK_USD constant 20.0 in london_orb.py"
+  "RISK_NOTE": "london_orb uses RISK_USD constant 20.0 in london_orb.py; halved to 10.0 on >=3 consecutive live losses",
+  "LIVE_SYMBOLS": [
+    "EURUSD"
+  ],
+  "LIVE_NAS": false,
+  "STREAK_HALF_RISK": 3,
+  "PROFIT_LOCK_DD_USD": 100.0,
+  "PROFIT_FIRST_NOTE": "Dec 7 2026 audit: demoted US30 (-$22.85, 28.6% WR) and NAS100 nas_overnight (-$16.24, 0% WR) to paper-only; concentrated live capital on EURUSD (+$45.07, 57.1% WR, +$6.44/trade)."
 }

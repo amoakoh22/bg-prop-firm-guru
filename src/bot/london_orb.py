@@ -183,9 +183,11 @@ class Engine:
                 if not sig:continue
                 self.st['days'][dk]='signal'
                 if now-sig['signal_close_utc']>ENTRY_STALE:self.jl('paper_trades.jsonl',{'event':'signal_missed_stale','variant':name,'symbol':sym,**sig});continue
-                self.enter(api,cfg,a,term,name,ac,var,sym,tk,info,sig,now,kill,hist,s,live=(name==MAIN['name'] and live_cfg))
+                live_syms=set(cfg.get('LIVE_SYMBOLS',list(SYMBOLS)))
+                self.enter(api,cfg,a,term,name,ac,var,sym,tk,info,sig,now,kill,hist,s,live=(name==MAIN['name'] and live_cfg and sym in live_syms))
             eq=ac['balance'];ac['peak_eq']=max(ac['peak_eq'],eq);ac['max_dd']=max(ac['max_dd'],ac['peak_eq']-eq);ac['min_daily_rel']=min(ac['min_daily_rel'],eq-ac['anchor'])
-        try:status['nas_overnight']=self.nas_step(api,cfg,s,a,term,now,hist,kill,live_cfg)
+        live_nas=live_cfg and bool(cfg.get('LIVE_NAS',True))
+        try:status['nas_overnight']=self.nas_step(api,cfg,s,a,term,now,hist,kill,live_nas)
         except Exception as e:status['nas_overnight']={'error':type(e).__name__+': '+str(e)[:200]}
         save_json(self.sp,self.st);self.summary(now);return status
     def enter(self,api,cfg,a,term,name,ac,var,sym,tk,info,sig,now,kill,hist,s,live):
@@ -197,11 +199,13 @@ class Engine:
         stops=info.trade_stops_level*info.point
         if abs(entry-sig['sl'])<stops or abs(sig['tp']-entry)<stops:rej.append('stops_level')
         ot=0 if v>0 else 1;lots=0.0;risk=0.0;nm=0.0
+        streak_cap=int(cfg.get('STREAK_HALF_RISK',0) or 0)
+        eff_risk=RISK_USD*0.5 if (live and streak_cap>0 and self.st.get('live_loss_streak',0)>=streak_cap) else RISK_USD
         if not rej:
             one=api.order_calc_profit(ot,sym,1.0,entry,sig['sl'])
             if one is None:rej.append('calc_profit_failed')
             else:
-                lots=lots_for(RISK_USD,abs(one),info.volume_min,info.volume_step,info.volume_max);risk=lots*(abs(one)+COMMISSION_LOT)
+                lots=lots_for(eff_risk,abs(one),info.volume_min,info.volume_step,info.volume_max);risk=lots*(abs(one)+COMMISSION_LOT)
                 if lots<=0:rej.append('min_lot_exceeds_risk')
                 else:
                     m=api.order_calc_margin(ot,sym,lots,entry);nm=m if m is not None else float('inf')
@@ -214,6 +218,8 @@ class Engine:
             if not term.trade_allowed:rej.append('autotrading_off')
             if not getattr(a,'trade_expert',False):rej.append('account_trade_expert_off')
             if [p for p in (api.positions_get(symbol=sym) or [])]:rej.append('broker_position_exists_on_symbol')
+            pl_dd=float(cfg.get('PROFIT_LOCK_DD_USD',0) or 0)
+            if pl_dd>0 and high>5000.0+pl_dd and (high-eq)>=pl_dd:rej.append('profit_lock_drawdown_halt')
         else:
             bal=eq=ac['balance'];anc=ac['anchor'];high=ac['high'];mar=sum(p.get('margin',0) for k,p in self.st['positions'].items() if k.startswith(name+'|'))
             today=ac['days'].get(s.get('day'),0);tot=ac['balance']-5000
@@ -289,6 +295,8 @@ class Engine:
              'entry_price':pos['entry'],'exit_price':px,'sl':pos['sl'],'tp':pos['tp'],'spread':pos['spread'],'lots':pos['lots'],'risk_usd':round(pos['risk'],2),'usd':round(pnl,2),'R':round(pnl/pos['risk'],3) if pos['risk'] else None,
              'reason':reason,'held_s':round(t-pos['entry_utc'],1),'under_120s':t-pos['entry_utc']<MIN_HOLD}
         self.jl('paper_trades.jsonl',row);self.st['positions'].pop(key,None);self.st['last_tick'].pop(key,None)
+        if pos.get('mode')=='live':
+            self.st['live_loss_streak']=0 if pnl>0 else int(self.st.get('live_loss_streak',0))+1
     def open_risk(self,live):
         return sum(p.get('risk',0) or 0 for k,p in self.st['positions'].items() if (p.get('mode')=='live')==live and (live or True))
     def live_counts(self,now):

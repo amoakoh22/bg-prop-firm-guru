@@ -79,3 +79,14 @@ Min hold: TP before 120 s is deferred; SL is never delayed.
 - Never hedge against, mirror or copy the Exness account into Blue Guardian (or reverse) on the same or related instruments.
 - Never force a trade to satisfy inactivity. Never delay a protective stop for the 2-minute rule.
 - No git push, no uploads, no messages to anyone other than Samuel's own notifications, without Samuel's explicit request.
+
+---
+
+## 9. Profit-First Operating Mandate (Permanent — Dec 7, 2026)
+
+- **Realized Net Profit (after spread, commission, and swap) is the ONLY KPI.** Never report uptime, green CI pipelines, trade volume, or indicator tweaks as "progress."
+- **Separate execution from judgment:** Taking **zero trades** on low-conviction sessions or negative-expectancy instruments is a winning decision. Never take a trade just because a candle closed or a cron tick fired.
+- **Negative-expectancy kill-switch:** Any symbol or strategy with negative net P&L after ≥ 5 live trades (or 0% WR after ≥ 2 trades) is immediately demoted to **PAPER-ONLY** via `config.json` (`LIVE_SYMBOLS`, `LIVE_NAS`) until it proves positive expectancy in shadow. As of Dec 7, 2026 (`docs/PROFIT_FIRST_AUDIT.md`), `US30` (−\$22.85, 28.6% WR) and `NAS100` `nas_overnight` (−\$16.24, 0% WR) are **PAPER-ONLY**; live capital is concentrated strictly on **`EURUSD`** (+\$45.07, 57.1% WR, +\$6.44/trade).
+- **Profit-lock & streak brakes (enforced in `src/bot/london_orb.py`):**
+  - `STREAK_HALF_RISK = 3`: After 3 consecutive live losses, automatically halve risk (`$20 → $10`) until a live win resets the streak.
+  - `PROFIT_LOCK_DD_USD = 100.0`: Once closed peak exceeds `\$5,000 + \$100`, halt new live entries (`profit_lock_drawdown_halt`) if drawdown from peak reaches \$100 so a bad streak can never erase 100%+ of gains again.
