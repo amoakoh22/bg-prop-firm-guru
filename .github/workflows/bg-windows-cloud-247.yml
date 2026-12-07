@@ -132,6 +132,28 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           HC_PING_URL: ${{ secrets.HC_PING_URL }}
         run: |
+          $cfgDir = "C:\MT5-BlueGuardian\config"
+          New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+          $algoIni = Join-Path $cfgDir "cloud_algo.ini"
+          $iniLines = @(
+            "[Common]",
+            "Login=$env:BG_MT5_LOGIN",
+            "Password=$env:BG_MT5_PASSWORD",
+            "Server=$env:BG_MT5_SERVER",
+            "KeepPrivate=0",
+            "NewsEnable=0",
+            "[Experts]",
+            "Enabled=1",
+            "AllowLiveTrading=1",
+            "AllowDllImport=0",
+            "Account=0",
+            "Profile=0"
+          )
+          [System.IO.File]::WriteAllLines($algoIni, $iniLines, [System.Text.Encoding]::ASCII)
+          Start-Process -FilePath "C:\MT5-BlueGuardian\terminal64.exe" -ArgumentList "/portable", "/config:$algoIni"
+          Start-Sleep -Seconds 10
+          Remove-Item $algoIni -Force -ErrorAction SilentlyContinue
+
           $argsList = @()
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
             if ("${{ inputs.sync_only }}" -eq "true") {
@@ -147,18 +169,33 @@ jobs:
                 $argsList += @("--cycles", "1")
               }
             }
+          } elseif ("${{ github.event_name }}" -eq "repository_dispatch") {
+            $payloadDur = "${{ github.event.client_payload.duration_minutes }}"
+            if (-not [string]::IsNullOrWhiteSpace($payloadDur) -and ([double]$payloadDur -gt 0)) {
+              $argsList += @("--duration-minutes", "$payloadDur")
+            } else {
+              $utcHour = (Get-Date).ToUniversalTime().Hour
+              switch ($utcHour) {
+                7  { $argsList += @("--duration-minutes", "250") }
+                13 { $argsList += @("--duration-minutes", "70") }
+                19 { $argsList += @("--duration-minutes", "15") }
+                21 { $argsList += @("--duration-minutes", "145") }
+                default { $argsList += @("--cycles", "1") }
+              }
+            }
           } else {
             switch ("${{ github.event.schedule }}") {
-              "55 7 * * 1-5"  { $argsList += @("--duration-minutes", "250") }
-              "25 13 * * 1-5" { $argsList += @("--duration-minutes", "70") }
-              "55 19 * * 1-5" { $argsList += @("--duration-minutes", "15") }
-              "55 21 * * 0-4" { $argsList += @("--duration-minutes", "145") }
+              "53 7 * * 1-5"  { $argsList += @("--duration-minutes", "250") }
+              "23 13 * * 1-5" { $argsList += @("--duration-minutes", "70") }
+              "53 19 * * 1-5" { $argsList += @("--duration-minutes", "15") }
+              "53 21 * * 0-4" { $argsList += @("--duration-minutes", "145") }
               default         { $argsList += @("--cycles", "1") }
             }
           }
           python src/bot/bg_cloud_runner.py @argsList
           $rc = $LASTEXITCODE
           Get-Process -Name "terminal64" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Remove-Item $algoIni -Force -ErrorAction SilentlyContinue
           exit $rc
 
       - name: Build & publish live dashboard to bg-terminal (optional)
