@@ -43,3 +43,12 @@ Rejected entries: 2 (Nov 12 US30 buy and Nov 13 EURUSD sell, reason `portfolio_r
 - Executor reports repeatedly got consistency and the trailing floor wrong; always recompute from deals (trailing floor moves with each new highest CLOSED balance).
 - AutoTrading is a toggle; the once-per-incident watchdog has worked without flapping.
 - Research history (bg-*.md): Fx TRADER technical port PF 0.79 (rejected), GBM PF1.29 lead did not survive walk-forward (rejected), LLM/NVIDIA backtests not deployable; ORB and NAS overnight were the only finalists.
+
+## Manual Execution Log (`EURUSD`-Only Zero-MT5 Alert Phase)
+
+Structured record in `journal/manual_trades.jsonl`.
+
+| Ticket | Status | Symbol | Side | Lots | Entry (UTC/Accra) | Entry | SL | TP | Risk (incl. comm) | Exit (UTC) | Exit | Net P&L |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| #40230008 | OPEN | EURUSD | sell | 0.08 | 2026-12-08 10:56:52 | 1.08514 | 1.08743 | 1.08106 | $19.06 ($18.32 + $0.74 comm) | — (20:00 UTC max) | — | — |
+
