@@ -186,7 +186,7 @@ jobs:
             "Profile=0"
           )
           [System.IO.File]::WriteAllLines($algoIni, $iniLines, [System.Text.Encoding]::ASCII)
-          Start-Process -FilePath "C:\MT5-BlueGuardian\terminal64.exe" -ArgumentList "/portable", "/config:$algoIni"
+          Start-Process -FilePath "C:\MT5-BlueGuardian\terminal64.exe" -ArgumentList "/portable", "/skipupdate", "/config:$algoIni"
           Start-Sleep -Seconds 15
           Remove-Item $algoIni -Force -ErrorAction SilentlyContinue
 
