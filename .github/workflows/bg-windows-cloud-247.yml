@@ -187,7 +187,7 @@ jobs:
           )
           [System.IO.File]::WriteAllLines($algoIni, $iniLines, [System.Text.Encoding]::ASCII)
           Start-Process -FilePath "C:\MT5-BlueGuardian\terminal64.exe" -ArgumentList "/portable", "/config:$algoIni"
-          Start-Sleep -Seconds 10
+          Start-Sleep -Seconds 15
           Remove-Item $algoIni -Force -ErrorAction SilentlyContinue
 
           $argsList = @()
@@ -230,6 +230,15 @@ jobs:
           }
           python src/bot/bg_cloud_runner.py @argsList
           $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            $logFile = Get-ChildItem "C:\MT5-BlueGuardian\logs\*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($logFile) {
+              Write-Host "=== MT5 TERMINAL LOG TAIL (scrubbed) ==="
+              Get-Content $logFile.FullName -Tail 25 -Encoding Unicode -ErrorAction SilentlyContinue | ForEach-Object {
+                $_ -replace [regex]::Escape($env:BG_MT5_LOGIN), "****" -replace [regex]::Escape($env:BG_PROXY_ADDRESS), "<proxy>"
+              }
+            }
+          }
           Get-Process -Name "terminal64" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Remove-Item $algoIni -Force -ErrorAction SilentlyContinue
           exit $rc
