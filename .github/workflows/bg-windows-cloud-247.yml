@@ -168,9 +168,20 @@ jobs:
           $ErrorActionPreference = "Stop"
 
           # 1. Start local 127.0.0.1:1080 -> Ghana Phone Tailscale bridge
+          $pyExe = (Get-Command python).Source
           $bridgeLog = Join-Path $env:TEMP "bridge.log"
-          $bridgeProc = Start-Process -FilePath "python" -ArgumentList "src/bot/local_proxy_bridge.py", "--listen-port", "1080" -RedirectStandardOutput $bridgeLog -RedirectStandardError "$bridgeLog.err" -PassThru
-          Start-Sleep -Seconds 2
+          $bridgeProc = Start-Process -FilePath $pyExe -ArgumentList "-u", "src/bot/local_proxy_bridge.py", "--listen-port", "1080" -WorkingDirectory "${{ github.workspace }}" -RedirectStandardOutput $bridgeLog -RedirectStandardError "$bridgeLog.err" -PassThru
+          $ready = $false
+          for ($i = 0; $i -lt 15; $i++) {
+            Start-Sleep -Seconds 1
+            if (Test-NetConnection -ComputerName 127.0.0.1 -Port 1080 -InformationLevel Quiet -WarningAction SilentlyContinue) { $ready = $true; break }
+          }
+          if (-not $ready) {
+            if (Test-Path "$bridgeLog.err") { Get-Content "$bridgeLog.err" }
+            if (Test-Path $bridgeLog) { Get-Content $bridgeLog }
+            Write-Error "HARD STOP: local_proxy_bridge.py did not start on 127.0.0.1:1080"
+            exit 1
+          }
 
           # 2. Verify non-US exit THROUGH 127.0.0.1:1080 (exact path MT5 will use)
           $resp = & curl.exe --silent --show-error --max-time 20 --socks5-hostname "127.0.0.1:1080" "https://ipinfo.io/json"
