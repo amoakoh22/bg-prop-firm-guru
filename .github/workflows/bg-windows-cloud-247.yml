@@ -151,7 +151,7 @@ jobs:
           }
           Write-Host "PROXY_GATE_OK: non-US exit verified (country=$cc). Safe to launch Blue Guardian MT5."
 
-      - name: Run Blue Guardian Bot (Prop Firm Guru)
+      - name: Run Blue Guardian Bot via Locked Ghana Loopback Bridge
         if: steps.cfg.outputs.configured == 'true'
         shell: pwsh
         env:
@@ -165,6 +165,34 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           HC_PING_URL: ${{ secrets.HC_PING_URL }}
         run: |
+          $ErrorActionPreference = "Stop"
+
+          # 1. Start local 127.0.0.1:1080 -> Ghana Phone Tailscale bridge
+          $bridgeLog = Join-Path $env:TEMP "bridge.log"
+          $bridgeProc = Start-Process -FilePath "python" -ArgumentList "src/bot/local_proxy_bridge.py", "--listen-port", "1080" -RedirectStandardOutput $bridgeLog -RedirectStandardError "$bridgeLog.err" -PassThru
+          Start-Sleep -Seconds 2
+
+          # 2. Verify non-US exit THROUGH 127.0.0.1:1080 (exact path MT5 will use)
+          $resp = & curl.exe --silent --show-error --max-time 20 --socks5-hostname "127.0.0.1:1080" "https://ipinfo.io/json"
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($resp)) {
+            Stop-Process -Id $bridgeProc.Id -Force -ErrorAction SilentlyContinue
+            Write-Error "HARD STOP: Local loopback bridge -> Ghana phone failed."
+            exit 1
+          }
+          $cc = (($resp | ConvertFrom-Json).country | Out-String).Trim().ToUpper()
+          if ([string]::IsNullOrWhiteSpace($cc) -or $cc -eq "US") {
+            Stop-Process -Id $bridgeProc.Id -Force -ErrorAction SilentlyContinue
+            Write-Error "HARD STOP: Loopback bridge exit country is '$cc'. Refusing to start MT5."
+            exit 1
+          }
+          Write-Host "BRIDGE_GATE_OK: 127.0.0.1:1080 -> country=$cc verified."
+
+          # 3. KERNEL-LEVEL WINDOWS FIREWALL LOCK: terminal64.exe CANNOT reach any non-loopback IP
+          New-NetFirewallRule -DisplayName "BG-MT5-Block-NonLoopback-IPv4" -Direction Outbound -Program "C:\MT5-BlueGuardian\terminal64.exe" -Action Block -Profile Any -RemoteAddress "0.0.0.0-126.255.255.255","128.0.0.0-255.255.255.255" | Out-Null
+          New-NetFirewallRule -DisplayName "BG-MT5-Block-All-IPv6" -Direction Outbound -Program "C:\MT5-BlueGuardian\terminal64.exe" -Action Block -Profile Any -RemoteAddress "::/0" | Out-Null
+          Write-Host "FIREWALL_LOCK_OK: terminal64.exe restricted strictly to 127.0.0.1 (zero US-IP leak possible)."
+
+          # 4. Write ASCII startup config pointing MT5 strictly to 127.0.0.1:1080 (HTTP CONNECT)
           $cfgDir = "C:\MT5-BlueGuardian\config"
           New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
           $algoIni = Join-Path $cfgDir "cloud_algo.ini"
@@ -175,7 +203,7 @@ jobs:
             "Server=$env:BG_MT5_SERVER",
             "ProxyEnable=1",
             "ProxyType=2",
-            "ProxyAddress=$env:BG_PROXY_ADDRESS",
+            "ProxyAddress=127.0.0.1:1080",
             "KeepPrivate=0",
             "NewsEnable=0",
             "[Experts]",
@@ -228,8 +256,13 @@ jobs:
               default         { $argsList += @("--cycles", "1") }
             }
           }
+          $ErrorActionPreference = "Continue"
           python src/bot/bg_cloud_runner.py @argsList
           $rc = $LASTEXITCODE
+          if (Test-Path $bridgeLog) {
+            Write-Host "=== LOOPBACK BRIDGE LOG ==="
+            Get-Content $bridgeLog -Tail 20
+          }
           if ($rc -ne 0) {
             $logFile = Get-ChildItem "C:\MT5-BlueGuardian\logs\*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($logFile) {
@@ -240,6 +273,7 @@ jobs:
             }
           }
           Get-Process -Name "terminal64" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Stop-Process -Id $bridgeProc.Id -Force -ErrorAction SilentlyContinue
           Remove-Item $algoIni -Force -ErrorAction SilentlyContinue
           exit $rc
 
