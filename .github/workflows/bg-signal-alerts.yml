@@ -1,0 +1,79 @@
+name: BG Prop Firm Guru Signal Alerts (Zero-MT5)
+
+on:
+  schedule:
+    # Africa/Accra is UTC+0 year-round (off-peak minutes)
+    # 1) London ORB EURUSD signal watch (07:53-12:03 UTC = 250m; exits early once signal fires)
+    - cron: "53 7 * * 1-5"
+    # 2) 20:00 UTC London ORB manual exit reminder
+    - cron: "53 19 * * 1-5"
+  repository_dispatch:
+    types: [scheduled-bg]
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Send a test push notification to verify phone delivery"
+        type: boolean
+        default: true
+      duration_minutes:
+        description: "Minutes to poll for EURUSD London ORB breakout (0 = single check)"
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bg-signal-alerts
+  cancel-in-progress: false
+
+jobs:
+  signal-watch:
+    name: Free Linux EURUSD Signal Alerter (Zero-MT5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 270
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore daily signal state (dedup cache)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: src/bot/logs/signal_state.json
+          key: bg-sig-${{ github.run_id }}
+          restore-keys: |
+            bg-sig-
+
+      - name: Run EURUSD London ORB Signal Alerter
+        env:
+          BG_BOT_DIR: ${{ github.workspace }}/src/bot
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.test_alert }}" = "true" ]; then
+            python3 src/bot/bg_signal_alerter.py --test-alert
+            exit 0
+          fi
+
+          DUR="0"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            DUR="${{ inputs.duration_minutes }}"
+          else
+            UTC_HOUR=$(date -u +%H)
+            case "$UTC_HOUR" in
+              07|08|09|10|11) DUR="250" ;;
+              19)             DUR="10" ;;
+              *)              DUR="0" ;;
+            esac
+          fi
+
+          python3 src/bot/bg_signal_alerter.py --duration-minutes "$DUR" --interval 60
