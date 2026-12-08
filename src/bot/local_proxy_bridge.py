@@ -52,10 +52,14 @@ def main() -> None:
     p.add_argument("--target", default=os.environ.get("BG_PROXY_ADDRESS", ""))
     args = p.parse_args()
 
-    if ":" not in args.target:
-        raise SystemExit("BG_PROXY_ADDRESS must be host:port")
-    target_host, port_s = args.target.rsplit(":", 1)
-    target_port = int(port_s)
+    target = args.target.strip()
+    if not target:
+        raise SystemExit("BG_PROXY_ADDRESS is empty")
+    if ":" in target:
+        target_host, port_s = target.rsplit(":", 1)
+        target_port = int(port_s)
+    else:
+        target_host, target_port = target, 1080
 
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
