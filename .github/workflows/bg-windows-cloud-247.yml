@@ -174,7 +174,7 @@ jobs:
             "Password=$env:BG_MT5_PASSWORD",
             "Server=$env:BG_MT5_SERVER",
             "ProxyEnable=1",
-            "ProxyType=1",
+            "ProxyType=2",
             "ProxyAddress=$env:BG_PROXY_ADDRESS",
             "KeepPrivate=0",
             "NewsEnable=0",
