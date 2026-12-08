@@ -200,7 +200,7 @@ jobs:
 
           # 3. KERNEL-LEVEL WINDOWS FIREWALL LOCK: terminal64.exe CANNOT reach any non-loopback IP
           New-NetFirewallRule -DisplayName "BG-MT5-Block-NonLoopback-IPv4" -Direction Outbound -Program "C:\MT5-BlueGuardian\terminal64.exe" -Action Block -Profile Any -RemoteAddress "0.0.0.0-126.255.255.255","128.0.0.0-255.255.255.255" | Out-Null
-          New-NetFirewallRule -DisplayName "BG-MT5-Block-All-IPv6" -Direction Outbound -Program "C:\MT5-BlueGuardian\terminal64.exe" -Action Block -Profile Any -RemoteAddress "::/0" | Out-Null
+          New-NetFirewallRule -DisplayName "BG-MT5-Block-Global-IPv6" -Direction Outbound -Program "C:\MT5-BlueGuardian\terminal64.exe" -Action Block -Profile Any -RemoteAddress "2000::/3" | Out-Null
           Write-Host "FIREWALL_LOCK_OK: terminal64.exe restricted strictly to 127.0.0.1 (zero US-IP leak possible)."
 
           # 4. Write ASCII startup config pointing MT5 strictly to 127.0.0.1:1080 (HTTP CONNECT)
