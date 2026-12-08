@@ -104,20 +104,52 @@ jobs:
           }
           Get-Item $mt5Exe | Select-Object FullName, Length
 
-      - name: Check Blue Guardian MT5 credentials
+      - name: Check Blue Guardian MT5 & Ghana Proxy credentials
         id: cfg
         shell: pwsh
         env:
           BG_MT5_LOGIN: ${{ secrets.BG_MT5_LOGIN }}
           BG_MT5_PASSWORD: ${{ secrets.BG_MT5_PASSWORD }}
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+          BG_PROXY_ADDRESS: ${{ secrets.BG_PROXY_ADDRESS }}
         run: |
           python -c "import MetaTrader5 as mt5; print('MetaTrader5 module version:', mt5.__version__)"
           if ([string]::IsNullOrWhiteSpace($env:BG_MT5_LOGIN) -or [string]::IsNullOrWhiteSpace($env:BG_MT5_PASSWORD)) {
             "configured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            Write-Host "::notice::BG_MT5_LOGIN and/or BG_MT5_PASSWORD secrets are not set yet. MT5 terminal and Python package verified OK."
-          } else {
-            "configured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "::notice::BG_MT5_LOGIN and/or BG_MT5_PASSWORD secrets are not set yet."
+            exit 0
           }
+          if ([string]::IsNullOrWhiteSpace($env:TS_AUTHKEY) -or [string]::IsNullOrWhiteSpace($env:BG_PROXY_ADDRESS)) {
+            Write-Error "HARD STOP: TS_AUTHKEY and BG_PROXY_ADDRESS (non-US Ghana SOCKS5 proxy) are REQUIRED to prevent Blue Guardian US-IP lock. Refusing to start MT5."
+            exit 1
+          }
+          "configured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Connect Tailscale mesh to Ghana Phone Gateway
+        if: steps.cfg.outputs.configured == 'true'
+        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+
+      - name: HARD NON-US IP KILL-SWITCH (verify Ghana SOCKS5 before MT5 starts)
+        if: steps.cfg.outputs.configured == 'true'
+        shell: pwsh
+        env:
+          BG_PROXY_ADDRESS: ${{ secrets.BG_PROXY_ADDRESS }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $resp = & curl.exe --silent --show-error --max-time 20 --socks5-hostname $env:BG_PROXY_ADDRESS "https://ipinfo.io/json"
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($resp)) {
+            Write-Error "HARD STOP: Ghana SOCKS5 proxy unreachable (phone offline or Termux not running). Refusing to launch MT5."
+            exit 1
+          }
+          $info = $resp | ConvertFrom-Json
+          $cc = ($info.country | Out-String).Trim().ToUpper()
+          if ([string]::IsNullOrWhiteSpace($cc) -or $cc -eq "US") {
+            Write-Error "HARD STOP: Proxy exit country is '$cc' (US is strictly blocked by Blue Guardian MT5). Refusing to launch MT5."
+            exit 1
+          }
+          Write-Host "PROXY_GATE_OK: non-US exit verified (country=$cc). Safe to launch Blue Guardian MT5."
 
       - name: Run Blue Guardian Bot (Prop Firm Guru)
         if: steps.cfg.outputs.configured == 'true'
@@ -129,6 +161,7 @@ jobs:
           BG_MT5_SERVER: ${{ vars.BG_MT5_SERVER || 'BlueGuardian-Server' }}
           BG_MT5_PATH: C:\MT5-BlueGuardian\terminal64.exe
           BG_MT5_PORTABLE: "1"
+          BG_PROXY_ADDRESS: ${{ secrets.BG_PROXY_ADDRESS }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           HC_PING_URL: ${{ secrets.HC_PING_URL }}
         run: |
@@ -140,6 +173,9 @@ jobs:
             "Login=$env:BG_MT5_LOGIN",
             "Password=$env:BG_MT5_PASSWORD",
             "Server=$env:BG_MT5_SERVER",
+            "ProxyEnable=1",
+            "ProxyType=1",
+            "ProxyAddress=$env:BG_PROXY_ADDRESS",
             "KeepPrivate=0",
             "NewsEnable=0",
             "[Experts]",
