@@ -41,7 +41,8 @@ def test_signal_fires_once_and_sends_exit_reminder():
     assert st1 == "signal_sent"
     assert len(sent) == 1
     assert "EURUSD BUY" in sent[0][0]
-    assert "SL:" in sent[0][1] and "TP:" in sent[0][1] and "Lots:" in sent[0][1]
+    assert "SL " in sent[0][0] and "TP " in sent[0][0]
+    assert "lots | SL " in sent[0][1] and "TP " in sent[0][1]
 
     # Second check same morning must NOT re-alert
     st2 = alerter.check_once(

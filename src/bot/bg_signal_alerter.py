@@ -75,17 +75,13 @@ def format_signal_message(sig: dict, lday: dt.date, risk_usd: float = london_orb
     lots = compute_eurusd_lots(abs(entry - sl), risk_usd=risk_usd)
     rng_pips = (sig["range_hi"] - sig["range_lo"]) / PIP_SIZE
 
-    title = f"BG SIGNAL: EURUSD {side} ({lots:.2f} lots)"
+    title = f"BG EURUSD {side} {lots:.2f} | SL {sl:.5f} | TP {tp:.5f}"
     body = (
-        f"MT5 Mobile Manual Ticket — {lday.isoformat()}\n"
-        f"Symbol: EURUSD\n"
-        f"Action: {side}\n"
-        f"Lots:   {lots:.2f} (risk ~${risk_usd:.0f} incl. comm)\n"
-        f"Entry:  ~{entry:.5f}\n"
-        f"SL:     {sl:.5f} ({sl_pips:.1f} pips)\n"
-        f"TP:     {tp:.5f} ({tp_pips:.1f} pips, 2.0R)\n"
-        f"Range:  {sig['range_lo']:.5f} - {sig['range_hi']:.5f} ({rng_pips:.1f} pips)\n"
-        f"Rule:   Close manually at 20:00 UTC if still open."
+        f"{side} {lots:.2f} lots | SL {sl:.5f} | TP {tp:.5f}\n"
+        f"Entry ~{entry:.5f} | Risk ~${risk_usd:.0f} | 2.0R\n"
+        f"SL {sl_pips:.1f}p | TP {tp_pips:.1f}p | Range {rng_pips:.1f}p\n"
+        f"Skip if spread >3p or price >5p past entry.\n"
+        f"Close at 20:00 UTC if still open ({lday.isoformat()})."
     )
     return title, body
 
@@ -100,7 +96,7 @@ def send_alert(title: str, body: str, tags: str = "chart_with_upwards_trend") ->
         req = urllib.request.Request(
             url,
             data=body.encode("utf-8"),
-            headers={"Title": title, "Priority": "high", "Tags": tags},
+            headers={"Title": title, "Priority": "urgent", "Tags": tags},
             method="POST",
         )
         try:
