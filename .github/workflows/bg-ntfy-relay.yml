@@ -1,0 +1,55 @@
+name: BG 360 AI Desk Push Relay
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Notification title"
+        required: true
+        type: string
+      message:
+        description: "Notification body"
+        required: true
+        type: string
+      priority:
+        description: "ntfy priority (min, low, default, high, urgent)"
+        required: false
+        default: "high"
+        type: string
+      tags:
+        description: "ntfy tags (comma-separated)"
+        required: false
+        default: "chart_with_upwards_trend"
+        type: string
+
+permissions: {}
+
+jobs:
+  notify:
+    name: Push BG 360 Brief to Phone (ntfy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send ntfy push notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TITLE: ${{ inputs.title }}
+          NTFY_BODY: ${{ inputs.message }}
+          NTFY_PRIORITY: ${{ inputs.priority }}
+          NTFY_TAGS: ${{ inputs.tags }}
+        run: |
+          if [ -z "$NTFY_TOPIC" ]; then
+            echo "ERROR: NTFY_TOPIC secret is not configured" >&2
+            exit 1
+          fi
+          case "$NTFY_PRIORITY" in
+            min|low|default|high|urgent) ;;
+            *) NTFY_PRIORITY="high" ;;
+          esac
+          curl -fsS \
+            -H "Title: $NTFY_TITLE" \
+            -H "Priority: $NTFY_PRIORITY" \
+            -H "Tags: $NTFY_TAGS" \
+            -d "$NTFY_BODY" \
+            "https://ntfy.sh/$NTFY_TOPIC" >/dev/null
+          echo "NTFY_RELAY_SENT priority=$NTFY_PRIORITY"
