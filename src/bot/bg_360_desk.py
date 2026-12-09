@@ -330,40 +330,57 @@ def verify_and_sanitize_decision(
     return decision
 
 
+def _extract_json_obj(text: str) -> dict[str, Any]:
+    s = (text or "").strip()
+    if s.startswith("```"):
+        lines = s.splitlines()
+        if len(lines) >= 2 and lines[-1].strip().startswith("```"):
+            s = "\n".join(lines[1:-1]).strip()
+    start = s.find("{")
+    end = s.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        s = s[start : end + 1]
+    return json.loads(s)
+
+
 def call_github_models(system_prompt: str, user_prompt: str, token: str) -> tuple[dict[str, Any], str]:
     """Query GitHub Models API with automatic model cascade fallback."""
-    last_err = ""
+    errors: list[str] = []
     for model in MODEL_CASCADE:
-        payload = json.dumps(
-            {
-                "model": model,
-                "temperature": 0.15,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-            }
-        ).encode("utf-8")
+        payload_dict: dict[str, Any] = {
+            "model": model,
+            "temperature": 0.15,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        if model.startswith("openai/"):
+            payload_dict["response_format"] = {"type": "json_object"}
+        payload = json.dumps(payload_dict).encode("utf-8")
         req = urllib.request.Request(
             GITHUB_MODELS_URL,
             data=payload,
             headers={
                 "Authorization": f"Bearer {token}",
                 "Content-Type": "application/json",
-                "Accept": "application/json",
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
             },
             method="POST",
         )
         try:
             with urllib.request.urlopen(req, timeout=45) as resp:  # nosec B310
-                data = json.loads(resp.read().decode("utf-8"))
+                raw_body = resp.read().decode("utf-8", errors="replace")
+            data = json.loads(raw_body)
             content = data["choices"][0]["message"]["content"]
-            return json.loads(content), model
+            return _extract_json_obj(content), model
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:200]
+            errors.append(f"{model}: HTTP {exc.code} {err_body}")
         except (urllib.error.URLError, KeyError, json.JSONDecodeError, TimeoutError) as exc:
-            last_err = f"{model}: {exc}"
-            continue
-    raise RuntimeError(f"All GitHub Models failed ({last_err})")
+            errors.append(f"{model}: {exc}")
+    raise RuntimeError("All GitHub Models failed | " + " ; ".join(errors))
 
 
 def build_prompts(
