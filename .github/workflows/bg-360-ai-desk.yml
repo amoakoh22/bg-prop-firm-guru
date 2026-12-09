@@ -1,0 +1,56 @@
+name: BG 360 AI Trade Desk (LLM -> ntfy)
+
+on:
+  schedule:
+    # Africa/Accra = UTC+0 year-round
+    # 1) London Open 360° LLM scan (08:05 UTC Mon-Fri)
+    - cron: "5 8 * * 1-5"
+    # 2) NY Overlap 360° LLM scan (13:15 UTC Mon-Fri)
+    - cron: "15 13 * * 1-5"
+  repository_dispatch:
+    types: [scheduled-bg, scheduled-bg-360]
+  workflow_dispatch:
+    inputs:
+      session_label:
+        description: "Optional session label (e.g. London Open, NY Overlap, On-Demand)"
+        required: false
+        default: "On-Demand 360 Scan"
+        type: string
+      dry_run:
+        description: "If true, log output without sending ntfy push"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  models: read
+
+concurrency:
+  group: bg-360-ai-desk
+  cancel-in-progress: false
+
+jobs:
+  ai-desk:
+    name: LLM 360 Institutional Analysis (Zero-MT5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Run BG 360 AI Trade Desk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          BG_SESSION_LABEL: ${{ inputs.session_label }}
+          BG_DRY_RUN: ${{ inputs.dry_run }}
+        run: python3 src/bot/bg_360_desk.py
