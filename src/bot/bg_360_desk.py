@@ -358,8 +358,10 @@ def call_gemini(system_prompt: str, user_prompt: str, api_key: str) -> tuple[dic
             {
                 "system_instruction": {"parts": [{"text": system_prompt}]},
                 "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-                "tools": [{"google_search": {}}],
-                "generationConfig": {"temperature": 0.15},
+                "generationConfig": {
+                    "temperature": 0.15,
+                    "responseMimeType": "application/json",
+                },
             }
         ).encode("utf-8")
         req = urllib.request.Request(
