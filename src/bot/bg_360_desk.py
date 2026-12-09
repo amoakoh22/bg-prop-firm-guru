@@ -343,44 +343,93 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
     return json.loads(s)
 
 
-def call_github_models(system_prompt: str, user_prompt: str, token: str) -> tuple[dict[str, Any], str]:
-    """Query GitHub Models API with automatic model cascade fallback."""
+def call_gemini(system_prompt: str, user_prompt: str, api_key: str) -> tuple[dict[str, Any], str]:
+    """Call Google Gemini API (free AI Studio tier) with live Google Search grounding."""
     errors: list[str] = []
-    for model in MODEL_CASCADE:
-        payload_dict: dict[str, Any] = {
-            "model": model,
-            "temperature": 0.15,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-        if model.startswith("openai/"):
-            payload_dict["response_format"] = {"type": "json_object"}
-        payload = json.dumps(payload_dict).encode("utf-8")
+    for model in GEMINI_MODELS:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{urllib.parse.quote(model)}:generateContent?key={urllib.parse.quote(api_key)}"
+        )
+        payload = json.dumps(
+            {
+                "system_instruction": {"parts": [{"text": system_prompt}]},
+                "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+                "tools": [{"google_search": {}}],
+                "generationConfig": {"temperature": 0.15},
+            }
+        ).encode("utf-8")
         req = urllib.request.Request(
-            GITHUB_MODELS_URL,
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:  # nosec B310
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            parts = data["candidates"][0]["content"]["parts"]
+            text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict))
+            return _extract_json_obj(text), model
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:200]
+            errors.append(f"{model}: HTTP {exc.code} {err_body}")
+        except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError, TimeoutError) as exc:
+            errors.append(f"{model}: {exc}")
+    raise RuntimeError("Gemini failed | " + " ; ".join(errors))
+
+
+def call_llm_360(system_prompt: str, user_prompt: str) -> tuple[dict[str, Any], str]:
+    """Call the first configured LLM provider (Gemini 2.5 primary, Groq/OpenRouter/OpenAI fallback)."""
+    errors: list[str] = []
+
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if gemini_key:
+        try:
+            return call_gemini(system_prompt, user_prompt, gemini_key)
+        except RuntimeError as exc:
+            errors.append(str(exc))
+
+    for env_name, url, model in OPENAI_COMPAT_PROVIDERS:
+        api_key = os.environ.get(env_name, "").strip()
+        if not api_key:
+            continue
+        payload = json.dumps(
+            {
+                "model": model,
+                "temperature": 0.15,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            url,
             data=payload,
             headers={
-                "Authorization": f"Bearer {token}",
+                "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
             },
             method="POST",
         )
         try:
             with urllib.request.urlopen(req, timeout=45) as resp:  # nosec B310
-                raw_body = resp.read().decode("utf-8", errors="replace")
-            data = json.loads(raw_body)
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
             content = data["choices"][0]["message"]["content"]
             return _extract_json_obj(content), model
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")[:200]
-            errors.append(f"{model}: HTTP {exc.code} {err_body}")
+            errors.append(f"{env_name}/{model}: HTTP {exc.code} {err_body}")
         except (urllib.error.URLError, KeyError, json.JSONDecodeError, TimeoutError) as exc:
-            errors.append(f"{model}: {exc}")
-    raise RuntimeError("All GitHub Models failed | " + " ; ".join(errors))
+            errors.append(f"{env_name}/{model}: {exc}")
+
+    if not errors:
+        raise RuntimeError(
+            "No LLM API key configured. Add free GEMINI_API_KEY (or GROQ_API_KEY / OPENROUTER_API_KEY) "
+            "to repository secrets."
+        )
+    raise RuntimeError("All configured LLM providers failed | " + " ; ".join(errors))
 
 
 def build_prompts(
@@ -497,12 +546,7 @@ def main() -> int:
     acct = load_account_state()
 
     sys_p, usr_p = build_prompts(session_label, now_utc, matrix_text, events, headlines, acct)
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if not token:
-        print("ERROR: GITHUB_TOKEN not set for GitHub Models inference", file=sys.stderr)
-        return 1
-
-    raw_decision, model_used = call_github_models(sys_p, usr_p, token)
+    raw_decision, model_used = call_llm_360(sys_p, usr_p)
     decision = verify_and_sanitize_decision(raw_decision, snap, events, acct)
     title, body, priority, tags = format_ntfy(decision, session_label, model_used, acct)
 
