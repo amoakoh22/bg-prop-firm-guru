@@ -39,8 +39,8 @@ YAHOO_RSS_URL = (
     "?s=EURUSD=X,DX-Y.NYB,GC=F,JPY=X&region=US&lang=en-US"
 )
 GEMINI_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
 ]
 OPENAI_COMPAT_PROVIDERS = [
     ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
