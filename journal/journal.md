@@ -50,5 +50,8 @@ Structured record in `journal/manual_trades.jsonl`.
 
 | Ticket | Status | Symbol | Side | Lots | Entry (UTC/Accra) | Entry | SL | TP | Risk (incl. comm) | Exit (UTC) | Exit | Net P&L |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| #40230008 | OPEN | EURUSD | sell | 0.08 | 2026-12-08 10:56:52 | 1.08514 | 1.08743 | 1.08106 | $19.06 ($18.32 + $0.74 comm) | — (20:00 UTC max) | — | — |
+| (test) | CLOSED | EURUSD | buy | 0.01 | 2026-12-08 04:41 | 1.08640 | — | — | — | 2026-12-08 04:42:01 | 1.08611 | -$0.34 (-$0.29 / -$0.05 comm) |
+| #40230008 | CLOSED (SL) | EURUSD | sell | 0.08 | 2026-12-08 10:56:52 | 1.08514 | 1.08743 | 1.08106 | $18.72 | 2026-12-08 15:58:40 | 1.08742 | -$18.64 (-$18.24 / -$0.40 comm) |
+
+*Account balance after Dec 8 closes: **$4,987.00** (trailing floor $4,837.70 → **$149.30** room). Mechanical London ORB retired; pivoted to LLM 360° Trade Desk.*
 
