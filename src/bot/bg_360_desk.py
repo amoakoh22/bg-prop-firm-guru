@@ -38,11 +38,14 @@ YAHOO_RSS_URL = (
     "https://feeds.finance.yahoo.com/rss/2.0/headline"
     "?s=EURUSD=X,DX-Y.NYB,GC=F,JPY=X&region=US&lang=en-US"
 )
-GITHUB_MODELS_URL = "https://models.github.ai/inference/chat/completions"
-MODEL_CASCADE = [
-    "openai/gpt-4.1",
-    "openai/gpt-4o",
-    "meta/Llama-3.3-70B-Instruct",
+GEMINI_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+]
+OPENAI_COMPAT_PROVIDERS = [
+    ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
+    ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", "google/gemini-2.5-flash"),
+    ("OPENAI_API_KEY", "https://api.openai.com/v1/chat/completions", "gpt-4.1-mini"),
 ]
 
 # Blue Guardian Nano $5K fixed parameters
