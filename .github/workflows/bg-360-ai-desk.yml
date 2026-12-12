@@ -2,22 +2,25 @@ name: BG 360 AI Trade Desk (LLM -> ntfy)
 
 on:
   schedule:
-    # Africa/Accra = UTC+0 year-round
-    # 1) London Open 360° LLM scan (08:05 UTC Mon-Fri)
-    - cron: "5 8 * * 1-5"
-    # 2) NY Overlap 360° LLM scan (13:15 UTC Mon-Fri)
-    - cron: "15 13 * * 1-5"
+    # Africa/Accra = UTC+0 year-round (prime London & Post-US-Data NY windows)
+    - cron: "25 8 * * 1-5"
+    - cron: "15 14 * * 1-5"
   repository_dispatch:
     types: [scheduled-bg, scheduled-bg-360]
   workflow_dispatch:
     inputs:
       session_label:
-        description: "Optional session label (e.g. London Open, NY Overlap, On-Demand)"
+        description: "Optional session label (e.g. London Session, NY Session, On-Demand)"
         required: false
         default: "On-Demand 360 Scan"
         type: string
       dry_run:
         description: "If true, log output without sending ntfy push"
+        required: false
+        default: false
+        type: boolean
+      force_run:
+        description: "Bypass off-hours/weekend guard for manual testing"
         required: false
         default: false
         type: boolean
@@ -55,4 +58,5 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           BG_SESSION_LABEL: ${{ inputs.session_label }}
           BG_DRY_RUN: ${{ inputs.dry_run }}
+          BG_FORCE_RUN: ${{ inputs.force_run }}
         run: python3 src/bot/bg_360_desk.py

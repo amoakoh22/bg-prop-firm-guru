@@ -5,9 +5,10 @@ Combines:
   2. Live Forex Factory economic calendar (High/Medium impact events in UTC)
   3. Live macro headlines (Yahoo Finance RSS for FX/DXY/Gold)
   4. Account journal & Blue Guardian trailing-DD risk state (journal/manual_trades.jsonl)
-  5. Real LLM 360° synthesis via GitHub Models API (openai/gpt-4.1 -> gpt-4o -> Llama-3.3-70B)
-  6. Deterministic Python lot-size & prop-firm guardrail verifier (zero hallucinated sizing)
-  7. Direct ntfy.sh push notification to Samuel's phone for manual MT5 Mobile execution.
+  5. Real LLM 360° synthesis via Gemini (gemini-3.8-flash -> gemini-3.5-flash-lite) with 503 retry
+  6. Supports BOTH immediate ENTER_MARKET and actionable PLACE_LIMIT pending tickets
+  7. Deterministic Python lot-size & prop-firm guardrail verifier (zero hallucinated sizing)
+  8. Direct ntfy.sh push notification to Samuel's phone for manual MT5 Mobile execution.
 
 Zero MT5 login -> zero US-IP compliance risk for Blue Guardian account #...9761.
 """
@@ -18,6 +19,7 @@ import json
 import math
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -53,12 +55,8 @@ TRAILING_FLOOR_USD = 4837.70
 COMMISSION_BUFFER_USD = 0.60
 MIN_RR = 1.5
 
-# Approximate USD value per 1.00 price unit per 1.00 standard lot
-# FX XXX/USD: 100,000 units -> $100,000 per 1.00 price move ($10/pip)
-# FX USD/JPY, EUR/JPY, GBP/JPY: 100,000 / USDJPY (~160) -> ~$625 per 1.00 move (~$6.25/pip)
-# FX USD/CAD: 100,000 / USDCAD (~1.42) -> ~$70,400 per 1.00 move (~$7.04/pip)
-# XAUUSD: 100 oz -> $100 per $1.00 move
 TRADABLE_SYMBOLS = {"EURUSD", "GBPUSD", "USDJPY", "USDCAD", "AUDUSD", "EURJPY", "GBPJPY", "XAUUSD"}
+ACTIONABLE_VERDICTS = {"ENTER", "ENTER_MARKET", "PLACE_LIMIT"}
 
 
 def _http_get_text(url: str, timeout: int = 12) -> str:
@@ -67,6 +65,19 @@ def _http_get_text(url: str, timeout: int = 12) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310
         return resp.read().decode("utf-8", errors="replace")
+
+
+def is_market_open_for_scan(now_utc: datetime) -> tuple[bool, str]:
+    """Block weekend runs, late Friday close, and daily rollover liquidity voids."""
+    wd = now_utc.weekday()  # Mon=0 .. Sun=6
+    hhmm = now_utc.hour * 60 + now_utc.minute
+    if wd in (5, 6):
+        return False, "Weekend (FX market closed)"
+    if wd == 4 and hhmm >= 18 * 60 + 30:
+        return False, "Late Friday (>=18:30 UTC; no new weekend risk)"
+    if hhmm >= 21 * 60 + 30 or hhmm < 6 * 60:
+        return False, "Off-hours / rollover window (06:00-21:30 UTC active desk only)"
+    return True, "Active London/NY desk window"
 
 
 def collect_market_snapshot() -> tuple[dict[str, dict[str, Any]], str]:
@@ -119,14 +130,14 @@ def collect_market_snapshot() -> tuple[dict[str, dict[str, Any]], str]:
 
 
 def fetch_calendar_events(now_utc: datetime) -> list[dict[str, Any]]:
-    """Return High and Medium impact economic events within [-4h, +36h] of now_utc."""
+    """Return High and Medium impact economic events within [-2h, +24h] of now_utc."""
     try:
         raw = json.loads(_http_get_text(FF_CALENDAR_URL))
     except Exception:
         return []
     events: list[dict[str, Any]] = []
-    lo = now_utc - timedelta(hours=4)
-    hi = now_utc + timedelta(hours=36)
+    lo = now_utc - timedelta(hours=2)
+    hi = now_utc + timedelta(hours=24)
     for item in raw:
         impact = str(item.get("impact", "")).strip()
         if impact not in ("High", "Medium"):
@@ -193,19 +204,16 @@ def load_account_state(journal_path: Path | None = None) -> dict[str, Any]:
                 if row.get("net_pnl_usd") is not None:
                     closed_pnls.append(float(row["net_pnl_usd"]))
 
-    # Include prior 9-loss streak from broker history before manual phase
     loss_streak = 0
     for pnl in reversed(closed_pnls):
         if pnl < 0:
             loss_streak += 1
         else:
             break
-    if not closed_pnls or all(p < 0 for p in closed_pnls):
-        loss_streak = max(loss_streak, 3)
 
     trailing_room = round(balance - TRAILING_FLOOR_USD, 2)
-    # Strict survival risk cap: $10 when on losing streak or trailing room < $160
-    max_risk_usd = 10.0 if (loss_streak >= 3 or trailing_room < 160.0) else 15.0
+    # Deterministic sizing protection: $10 cap while trailing room < $160 or streak >= 2
+    max_risk_usd = 10.0 if (loss_streak >= 2 or trailing_room < 160.0) else 15.0
     return {
         "balance": round(balance, 2),
         "trailing_floor": TRAILING_FLOOR_USD,
@@ -255,7 +263,7 @@ def compute_safe_lots(
     return lots, est_risk
 
 
-def has_imminent_high_impact(symbol: str, events: list[dict[str, Any]], window_min: int = 35) -> str | None:
+def has_imminent_high_impact(symbol: str, events: list[dict[str, Any]], window_min: int = 45) -> str | None:
     """Check if a High-impact event for either currency in symbol is within +/-window_min."""
     sym = symbol.upper()
     ccys = {"USD"} if sym == "XAUUSD" else {sym[:3], sym[3:6]}
@@ -274,7 +282,9 @@ def verify_and_sanitize_decision(
 ) -> dict[str, Any]:
     """Enforce hard prop-firm guardrails on the LLM's output."""
     verdict = str(decision.get("verdict", "NO_TRADE")).upper().strip()
-    if verdict != "ENTER":
+    if verdict == "ENTER":
+        verdict = "ENTER_MARKET"
+    if verdict not in ACTIONABLE_VERDICTS:
         decision["verdict"] = "NO_TRADE"
         return decision
 
@@ -290,7 +300,7 @@ def verify_and_sanitize_decision(
         decision["guardrail_note"] = f"Downgraded: invalid symbol/side ({sym} {side})."
         return decision
 
-    imminent = has_imminent_high_impact(sym, events, window_min=35)
+    imminent = has_imminent_high_impact(sym, events, window_min=45)
     if imminent:
         decision["verdict"] = "NO_TRADE"
         decision["guardrail_note"] = f"Downgraded: High-impact news blackout ({imminent})."
@@ -325,6 +335,7 @@ def verify_and_sanitize_decision(
         )
         return decision
 
+    decision["verdict"] = verdict
     decision["symbol"] = sym
     decision["side"] = side
     decision["lots"] = lots
@@ -347,8 +358,9 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
 
 
 def call_gemini(system_prompt: str, user_prompt: str, api_key: str) -> tuple[dict[str, Any], str]:
-    """Call Google Gemini API (free AI Studio tier) with live Google Search grounding."""
+    """Call Google Gemini API (free AI Studio tier) with retry backoff on transient 503/429."""
     errors: list[str] = []
+    retry_delays = (0, 3, 8)
     for model in GEMINI_MODELS:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -359,33 +371,40 @@ def call_gemini(system_prompt: str, user_prompt: str, api_key: str) -> tuple[dic
                 "system_instruction": {"parts": [{"text": system_prompt}]},
                 "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
                 "generationConfig": {
-                    "temperature": 0.15,
+                    "temperature": 0.2,
                     "responseMimeType": "application/json",
                 },
             }
         ).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=60) as resp:  # nosec B310
-                data = json.loads(resp.read().decode("utf-8", errors="replace"))
-            parts = data["candidates"][0]["content"]["parts"]
-            text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict))
-            return _extract_json_obj(text), model
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", errors="replace")[:200]
-            errors.append(f"{model}: HTTP {exc.code} {err_body}")
-        except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError, TimeoutError) as exc:
-            errors.append(f"{model}: {exc}")
+        for attempt, delay in enumerate(retry_delays, start=1):
+            if delay > 0:
+                time.sleep(delay)
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:  # nosec B310
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                parts = data["candidates"][0]["content"]["parts"]
+                text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict))
+                return _extract_json_obj(text), model
+            except urllib.error.HTTPError as exc:
+                err_body = exc.read().decode("utf-8", errors="replace")[:180]
+                if exc.code in (429, 500, 502, 503, 504) and attempt < len(retry_delays):
+                    continue
+                errors.append(f"{model}: HTTP {exc.code} {err_body}")
+                break
+            except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError, TimeoutError) as exc:
+                errors.append(f"{model}: {exc}")
+                break
     raise RuntimeError("Gemini failed | " + " ; ".join(errors))
 
 
 def call_llm_360(system_prompt: str, user_prompt: str) -> tuple[dict[str, Any], str]:
-    """Call the first configured LLM provider (Gemini 2.5 primary, Groq/OpenRouter/OpenAI fallback)."""
+    """Call the first configured LLM provider (Gemini primary, Groq/OpenRouter/OpenAI fallback)."""
     errors: list[str] = []
 
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -402,7 +421,7 @@ def call_llm_360(system_prompt: str, user_prompt: str) -> tuple[dict[str, Any], 
         payload = json.dumps(
             {
                 "model": model,
-                "temperature": 0.15,
+                "temperature": 0.2,
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
@@ -424,7 +443,7 @@ def call_llm_360(system_prompt: str, user_prompt: str) -> tuple[dict[str, Any], 
             content = data["choices"][0]["message"]["content"]
             return _extract_json_obj(content), model
         except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", errors="replace")[:200]
+            err_body = exc.read().decode("utf-8", errors="replace")[:180]
             errors.append(f"{env_name}/{model}: HTTP {exc.code} {err_body}")
         except (urllib.error.URLError, KeyError, json.JSONDecodeError, TimeoutError) as exc:
             errors.append(f"{env_name}/{model}: {exc}")
@@ -446,31 +465,40 @@ def build_prompts(
     acct: dict[str, Any],
 ) -> tuple[str, str]:
     system_prompt = (
-        "You are an institutional FX/Macro Prop-Firm Senior Desk Strategist advising Samuel "
+        "You are a decisive, institutional FX Prop-Firm Senior Desk Trader advising Samuel "
         "on his Blue Guardian $5K 1-Step Nano account (manual execution on MT5 Mobile). "
-        "PROFIT-FIRST MANDATE: Capital preservation and positive realized net expectancy are the ONLY KPIs. "
-        "You are ruthless about skipping B-grade chop, counter-trend noise, and tier-1 central-bank landmines.\n\n"
-        "RULES:\n"
-        "1. Require ALL THREE LEGS aligned before calling ENTER: "
-        "(a) Fundamentals/Event Calendar clean (no High-impact event for that pair within +/-35 min, "
-        "and never enter blindly right ahead of FOMC/CPI/NFP/ECB/BoE rate decisions unless there is "
-        "a clean intraday window with an explicit pre-event flat cutoff), "
-        "(b) Macro/Cross-Asset alignment (DXY + US10Y + VIX confirm direction), "
-        "(c) Multi-Timeframe Technicals + VPA (1D and 1H aligned, not chasing extended RSI >70/<30, "
-        "clean invalidation SL with R:R >= 1.8).\n"
-        "2. If conditions are mixed, counter-trend, or ahead of major central-bank/CPI risk, output NO_TRADE "
-        "and provide 1-2 crisp conditional watchlist levels.\n"
-        "3. Output STRICT JSON ONLY with keys:\n"
-        '   "verdict": "ENTER" or "NO_TRADE",\n'
-        '   "headline": short 5-8 word summary,\n'
-        '   "symbol": string or null,\n'
-        '   "side": "BUY" or "SELL" or null,\n'
-        '   "entry": number or null,\n'
-        '   "sl": number or null,\n'
-        '   "tp": number or null,\n'
-        '   "news_cutoff_utc": string (e.g. "Close by 18:30 UTC before FOMC") or null,\n'
-        '   "thesis": array of 3 ultra-concise strings (Fundamentals, Macro, Technicals),\n'
-        '   "watchlist": string (top 1-2 conditional setups if NO_TRADE, else "")'
+        "GOAL: Generate positive realized net profit toward $5,500. You CANNOT pass an evaluation "
+        "by sitting in cash for weeks waiting for perfection. Risk is ALREADY capped at "
+        f"${acct['max_risk_usd']:.0f}/trade by deterministic Python sizing — DO NOT invent extra fear or "
+        "refuse valid setups because of past losses.\n\n"
+        "DECISION FRAMEWORK (CHOOSE THE BEST ACTIONABLE TICKET):\n"
+        "1. ENTER_MARKET: Use when a liquid pair has 1D + 1H trend alignment (or clean 1H pullback to "
+        "1H EMA20 in the 1D trend direction), 1H RSI is NOT extreme (between 30 and 70), R:R >= 1.8, "
+        "and NO High-impact news for THAT pair's currencies is within +/-45 minutes.\n"
+        "2. PLACE_LIMIT: Use when a pair has a strong 1D + 1H trend (even if 1D RSI is <30 or >70 — "
+        "extreme 1D RSI proves strong trend momentum, NOT a reason to skip!), but 1H price is temporarily "
+        "extended away from 1H EMA20. Give Samuel a concrete pullback Buy Limit or Sell Limit near "
+        "1H EMA20 / broken S&R with exact SL, TP (R:R >= 1.8), and an expiry cutoff.\n"
+        "3. NO_TRADE: Use ONLY when (a) a Tier-1 USD bomb (FOMC/CPI/NFP) is < 2 hours away, OR "
+        "(b) literally ZERO pairs have a clean 1D trend + 1H structure.\n\n"
+        "CRITICAL MACRO RULES (DO NOT MAKE ROOKIE MISTAKES):\n"
+        "- Risk-Off USD Strength (VIX rising + US10Y falling on bond safety + DXY rising) is a STRONG, "
+        "VALID USD-bullish / EUR-GBP-AUD-bearish regime — NEVER call that 'macro divergence' to skip!\n"
+        "- Do NOT let a GBP/CHF/CAD news event block an unrelated clean pair (e.g. UK GDP does not block USDCAD).\n"
+        "- A High-impact event 5+ hours away (like FOMC at 19:00 UTC when it is 08:00 UTC) does NOT block "
+        "a London session trade — just set news_cutoff_utc = 'Close by 18:30 UTC'.\n"
+        "- Keep stops realistic for FX (typically 18-40 pips, ~1.2x-2.0x 1H ATR) so 0.02-0.05 lots fit the risk cap.\n\n"
+        "Output STRICT JSON ONLY with keys:\n"
+        '  "verdict": "ENTER_MARKET" or "PLACE_LIMIT" or "NO_TRADE",\n'
+        '  "headline": short 5-8 word summary,\n'
+        '  "symbol": string (one of EURUSD,GBPUSD,USDJPY,USDCAD,AUDUSD,EURJPY,GBPJPY) or null,\n'
+        '  "side": "BUY" or "SELL" or null,\n'
+        '  "entry": number (current price for ENTER_MARKET, pullback limit price for PLACE_LIMIT) or null,\n'
+        '  "sl": number or null,\n'
+        '  "tp": number or null,\n'
+        '  "news_cutoff_utc": string (e.g. "Close/cancel by 19:30 UTC") or null,\n'
+        '  "thesis": array of 3 ultra-concise strings (Fundamentals, Macro, Technicals),\n'
+        '  "watchlist": string (only if NO_TRADE, else "")'
     )
     cal_lines = [
         f"- {e['utc']} (in {e['mins_from_now']}m) [{e['impact']}] {e['ccy']}: {e['title']} "
@@ -479,12 +507,12 @@ def build_prompts(
     ]
     user_prompt = (
         f"SESSION: {session_label} | NOW: {now_utc.strftime('%Y-%m-%d %H:%M UTC')}\n"
-        f"ACCOUNT: Balance=${acct['balance']:.2f} | TrailingFloor=${acct['trailing_floor']:.2f} | "
-        f"TrailingRoom=${acct['trailing_room']:.2f} | LossStreak={acct['loss_streak']} | "
-        f"MaxRiskUSD=${acct['max_risk_usd']:.2f} | OpenTrades={len(acct['open_trades'])}\n\n"
+        f"ACCOUNT: Balance=${acct['balance']:.2f} | TrailingRoom=${acct['trailing_room']:.2f} | "
+        f"HardRiskCap=${acct['max_risk_usd']:.2f} (enforced automatically by Python) | "
+        f"OpenTrades={len(acct['open_trades'])}\n\n"
         f"LIVE MULTI-TIMEFRAME MATRIX:\n{matrix_text}\n\n"
-        f"ECONOMIC CALENDAR (-4h to +36h UTC):\n"
-        + ("\n".join(cal_lines) if cal_lines else "- No High/Medium events fetched")
+        f"ECONOMIC CALENDAR (-2h to +24h UTC):\n"
+        + ("\n".join(cal_lines) if cal_lines else "- No High/Medium events in window")
         + "\n\nRECENT MACRO HEADLINES:\n"
         + ("\n".join(headlines) if headlines else "- None fetched")
     )
@@ -496,21 +524,31 @@ def format_ntfy(decision: dict[str, Any], session_label: str, model_used: str, a
     verdict = decision.get("verdict", "NO_TRADE")
     thesis = decision.get("thesis") or []
     thesis_str = "\n".join(f"• {t}" for t in thesis[:3])
-    if verdict == "ENTER":
+
+    if verdict in ("ENTER_MARKET", "PLACE_LIMIT"):
         sym = decision["symbol"]
         side = decision["side"]
         lots = decision["lots"]
-        title = f"BG 360 ENTER: {sym} {side} {lots:.2f}"
+        if verdict == "ENTER_MARKET":
+            title = f"BG 360 ENTER: {sym} {side} {lots:.2f}"
+            order_line = f"MARKET {side} ~{decision['entry']} | SL {decision['sl']} | TP {decision['tp']}"
+            priority = "urgent"
+            tags = "rotating_light,chart_with_upwards_trend"
+        else:
+            title = f"BG 360 LIMIT: {sym} {side} LIMIT {lots:.2f} @ {decision['entry']}"
+            order_line = f"{side} LIMIT @ {decision['entry']} | SL {decision['sl']} | TP {decision['tp']}"
+            priority = "high"
+            tags = "dart,chart_with_upwards_trend"
         body = (
-            f"Entry ~{decision['entry']} | SL {decision['sl']} | TP {decision['tp']}\n"
+            f"{order_line}\n"
             f"Risk: ${decision['risk_usd']:.2f} | R:R {decision['rr']:.2f} | Bal ${acct['balance']:.2f}\n"
-            f"Cutoff: {decision.get('news_cutoff_utc') or 'Close by 20:00 UTC'}\n"
+            f"Cutoff: {decision.get('news_cutoff_utc') or 'Close/cancel by 19:30 UTC'}\n"
             f"{thesis_str}\n"
             f"[{session_label} | {model_used}]"
         )
-        return title, body, "urgent", "rotating_light,chart_with_upwards_trend"
+        return title, body, priority, tags
 
-    headline = decision.get("headline") or "Stand Aside — Protect Capital"
+    headline = decision.get("headline") or "Stand Aside — No Clean Edge"
     title = f"BG 360 NO TRADE: {headline}"
     note = f"\nGuardrail: {decision['guardrail_note']}" if decision.get("guardrail_note") else ""
     watch = f"\nWatch: {decision['watchlist']}" if decision.get("watchlist") else ""
@@ -541,9 +579,15 @@ def send_ntfy(topic: str, title: str, body: str, priority: str, tags: str) -> No
 
 def main() -> int:
     now_utc = datetime.now(timezone.utc)
+    force_run = os.environ.get("BG_FORCE_RUN", "").lower() in ("1", "true", "yes")
+    is_open, open_reason = is_market_open_for_scan(now_utc)
+    if not is_open and not force_run:
+        print(f"BG_360_SKIPPED_OFF_HOURS: {open_reason} ({now_utc.strftime('%Y-%m-%d %H:%M UTC')})")
+        return 0
+
     session_label = os.environ.get("BG_SESSION_LABEL", "").strip()
     if not session_label:
-        session_label = "London Open" if now_utc.hour < 12 else "NY Overlap"
+        session_label = "London Session" if now_utc.hour < 12 else "NY Session"
 
     snap, matrix_text = collect_market_snapshot()
     events = fetch_calendar_events(now_utc)
