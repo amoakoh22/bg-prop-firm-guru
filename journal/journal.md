@@ -52,6 +52,7 @@ Structured record in `journal/manual_trades.jsonl`.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (test) | CLOSED | EURUSD | buy | 0.01 | 2026-12-08 04:41 | 1.08640 | — | — | — | 2026-12-08 04:42:01 | 1.08611 | -$0.34 (-$0.29 / -$0.05 comm) |
 | #40230008 | CLOSED (SL) | EURUSD | sell | 0.08 | 2026-12-08 10:56:52 | 1.08514 | 1.08743 | 1.08106 | $18.72 | 2026-12-08 15:58:40 | 1.08742 | -$18.64 (-$18.24 / -$0.40 comm) |
+| #40882286 | OPEN | USDJPY | buy | 0.05 | 2026-12-14 08:27:41 | 161.696 | 161.400 | 162.300 | $9.40 ($9.15 + $0.25 comm) | — (20:00 UTC max) | — | — |
 
 *Account balance after Dec 8 closes: **$4,987.00** (trailing floor $4,837.70 → **$149.30** room). Mechanical London ORB retired; pivoted to LLM 360° Trade Desk.*
 
