@@ -53,6 +53,9 @@ Structured record in `journal/manual_trades.jsonl`.
 | (test) | CLOSED | EURUSD | buy | 0.01 | 2026-12-08 04:41 | 1.08640 | — | — | — | 2026-12-08 04:42:01 | 1.08611 | -$0.34 (-$0.29 / -$0.05 comm) |
 | #40230008 | CLOSED (SL) | EURUSD | sell | 0.08 | 2026-12-08 10:56:52 | 1.08514 | 1.08743 | 1.08106 | $18.72 | 2026-12-08 15:58:40 | 1.08742 | -$18.64 (-$18.24 / -$0.40 comm) |
 | #40882286 | CLOSED (WIN) | USDJPY | buy | 0.05 | 2026-12-14 08:27:41 | 161.696 | 161.400 | 162.300 | $9.40 | 2026-12-16 03:23:04 | 161.913 | +$6.91 (+$6.70 / +$0.46 swap / -$0.25 comm) |
+| #41184656/#5211/#7234 | CLOSED (adj) | USDCAD/JPY | buy | 0.01–0.05 | 2026-12-16 06:59–08:29 | — | — | — | — | 2026-12-16 07:00–08:29 | — | -$0.19 net (lot adjustments) |
+| #41207816 | CLOSED (SL) | USDJPY | buy | 0.06 | 2026-12-16 08:29:54 | 162.151 | 161.884 | 162.734 | $10.01 | 2026-12-16 14:45:02 | 161.889 | -$10.01 (-$9.71 / -$0.30 comm) |
+| (open) | OPEN | USDCAD | buy | 0.05 | 2026-12-16 ~07:01 | 1.44437 | — | — | — | — | — | +$13.74 floating @ 1.44835 |
 
-*Account balance after Dec 16 close: **$4,993.91** (trailing floor $4,837.70 → **$156.21** room). Upgraded BG 360° AI Trade Desk live record: **1W / 0L (+$6.91 net)**.*
+*Account state Dec 16 17:37 UTC: Realized Balance **$4,983.46** (incl. -$0.25 open comm), Live Equity **$4,997.20** (+$13.74 floating on `USDCAD buy 0.05`).*
 
