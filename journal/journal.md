@@ -55,7 +55,8 @@ Structured record in `journal/manual_trades.jsonl`.
 | #40882286 | CLOSED (WIN) | USDJPY | buy | 0.05 | 2026-12-14 08:27:41 | 161.696 | 161.400 | 162.300 | $9.40 | 2026-12-16 03:23:04 | 161.913 | +$6.91 (+$6.70 / +$0.46 swap / -$0.25 comm) |
 | #41184656/#5211/#7234 | CLOSED (adj) | USDCAD/JPY | buy | 0.01–0.05 | 2026-12-16 06:59–08:29 | — | — | — | — | 2026-12-16 07:00–08:29 | — | -$0.19 net (lot adjustments) |
 | #41207816 | CLOSED (SL) | USDJPY | buy | 0.06 | 2026-12-16 08:29:54 | 162.151 | 161.884 | 162.734 | $10.01 | 2026-12-16 14:45:02 | 161.889 | -$10.01 (-$9.71 / -$0.30 comm) |
-| (USDCAD) | CLOSED (WIN) | USDCAD | buy | 0.05 | 2026-12-16 ~07:01 | 1.44437 | 1.44600 | — | — | 2026-12-16 ~18:24 | ~1.44912 | +$16.14 (+$16.39 / -$0.25 comm) |
+| (USDCAD) | CLOSED (WIN) | USDCAD | buy | 0.05 | 2026-12-16 ~07:01 | 1.44437 | 1.44600 | — | — | 2026-12-16 18:02:22 | 1.44912 | +$16.14 (+$16.39 / -$0.25 comm) |
+| (USDJPY) | CLOSED (SL) | USDJPY | buy | 0.09 | 2026-12-16 late | 162.262 | ~162.011 | — | ~$14.39 | 2026-12-17 00:54:09 | 162.011 | -$13.13 (-$13.94 / +$1.26 swap / -$0.45 comm) |
 
-*Account state Dec 16 18:24 UTC: Realized Balance **$4,999.85** (trailing floor $4,837.70 → **$162.15** room). Upgraded BG 360° AI Trade Desk live record: **+$12.85 net** since Dec 14.*
+*Account state Dec 17 07:55 UTC: Realized Balance **$4,986.72** (trailing floor $4,837.70 → **$149.02** room; risk cap automatically reverted to **$10/trade**).*
 
