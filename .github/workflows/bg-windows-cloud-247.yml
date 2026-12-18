@@ -127,7 +127,7 @@ jobs:
 
       - name: Connect Tailscale mesh to Ghana Phone Gateway
         if: steps.cfg.outputs.configured == 'true'
-        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           authkey: ${{ secrets.TS_AUTHKEY }}
 
