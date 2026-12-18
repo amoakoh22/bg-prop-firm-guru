@@ -1,10 +1,8 @@
 name: BG 360 AI Trade Desk (LLM -> ntfy)
 
 on:
-  schedule:
-    # Africa/Accra = UTC+0 year-round (prime London & Post-US-Data NY windows)
-    - cron: "25 8 * * 1-5"
-    - cron: "15 14 * * 1-5"
+  # Triggered reliably on the exact minute by cron-job.org (08:25 UTC London, 14:15 UTC NY).
+  # Built-in GitHub schedule: crons removed because GitHub delays them 45-90 min and caused duplicate signals.
   repository_dispatch:
     types: [scheduled-bg, scheduled-bg-360]
   workflow_dispatch:

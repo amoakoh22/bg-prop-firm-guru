@@ -212,8 +212,8 @@ def load_account_state(journal_path: Path | None = None) -> dict[str, Any]:
             break
 
     trailing_room = round(balance - TRAILING_FLOOR_USD, 2)
-    # Deterministic sizing protection: $10 cap while trailing room < $160 or streak >= 2
-    max_risk_usd = 10.0 if (loss_streak >= 2 or trailing_room < 160.0) else 15.0
+    # Strict survival protection: lock at $10/trade until balance >= $5,050 and no active 2-loss streak
+    max_risk_usd = 10.0 if (loss_streak >= 2 or balance < 5050.0) else 15.0
     return {
         "balance": round(balance, 2),
         "trailing_floor": TRAILING_FLOOR_USD,
