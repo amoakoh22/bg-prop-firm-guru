@@ -110,4 +110,4 @@ def test_load_account_state_reads_journal(tmp_path: Path) -> None:
     )
     st = load_account_state(p)
     assert st["balance"] == 4987.0
-    assert st["max_risk_usd"] == 10.0
+    assert st["max_risk_usd"] == 7.0

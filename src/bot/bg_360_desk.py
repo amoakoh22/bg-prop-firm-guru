@@ -211,9 +211,34 @@ def load_account_state(journal_path: Path | None = None) -> dict[str, Any]:
         else:
             break
 
+    # Track per-symbol consecutive losses (auto-cooloff any symbol with 2+ consecutive losses)
+    sym_streaks: dict[str, int] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if row.get("status") != "closed" or row.get("strategy") == "manual_adjust":
+                continue
+            sym = str(row.get("symbol", "")).upper()
+            pnl = row.get("net_pnl_usd")
+            if sym and pnl is not None:
+                sym_streaks[sym] = (sym_streaks.get(sym, 0) + 1) if float(pnl) < 0 else 0
+    cooled_symbols = sorted(s for s, n in sym_streaks.items() if n >= 2)
+
     trailing_room = round(balance - TRAILING_FLOOR_USD, 2)
-    # Strict survival protection: lock at $10/trade until balance >= $5,050 and no active 2-loss streak
-    max_risk_usd = 10.0 if (loss_streak >= 2 or balance < 5050.0) else 15.0
+    # Strict survival protection: $7 cap when trailing room < $160 (18+ bullets),
+    # $10 cap until balance >= $5,050, $15 cap only above $5,050 with no active streak.
+    if trailing_room < 160.0:
+        max_risk_usd = 7.0
+    elif loss_streak >= 2 or balance < 5050.0:
+        max_risk_usd = 10.0
+    else:
+        max_risk_usd = 15.0
     return {
         "balance": round(balance, 2),
         "trailing_floor": TRAILING_FLOOR_USD,
@@ -221,6 +246,7 @@ def load_account_state(journal_path: Path | None = None) -> dict[str, Any]:
         "loss_streak": loss_streak,
         "max_risk_usd": max_risk_usd,
         "open_trades": open_trades,
+        "cooled_symbols": cooled_symbols,
     }
 
 
@@ -274,13 +300,84 @@ def has_imminent_high_impact(symbol: str, events: list[dict[str, Any]], window_m
     return None
 
 
+def run_agent_evals(
+    verdict: str,
+    sym: str,
+    side: str,
+    entry: float,
+    sl: float,
+    snap: dict[str, dict[str, Any]],
+    acct: dict[str, Any],
+) -> str | None:
+    """Deterministic Agent Eval Gatekeeper — blocks chased/low-quality LLM signals.
+
+    Returns a rejection reason string if ANY eval fails, or None if all evals pass.
+    """
+    # EVAL 1: Per-symbol 2-loss cooloff from live journal
+    cooled = acct.get("cooled_symbols") or []
+    if sym in cooled:
+        return f"EVAL_BLOCK(symbol_cooloff): {sym} has 2+ consecutive live losses."
+
+    s = snap.get(sym)
+    if not s:
+        return None  # minimal snap in unit tests without full indicator fields
+
+    # EVAL 2: Strict MTF alignment (1D and 1H must BOTH match side)
+    if "d_trend" in s and "h_trend" in s:
+        want = "UP" if side == "BUY" else "DOWN"
+        if s["d_trend"] != want or s["h_trend"] != want:
+            return (
+                f"EVAL_BLOCK(mtf_mismatch): {sym} {side} requires 1D={want} & 1H={want} "
+                f"(got 1D={s['d_trend']}, 1H={s['h_trend']})."
+            )
+
+    # EVAL 3: Structural stop width >= 1.5x 1H ATR (prevents 23-25p routine-noise stop-hunts)
+    h_atr = float(s.get("h_atr") or 0.0)
+    sl_dist = abs(entry - sl)
+    if h_atr > 0 and sl_dist < 1.5 * h_atr:
+        return (
+            f"EVAL_BLOCK(stop_too_tight): SL dist {sl_dist:.5f} < 1.5x 1H ATR ({1.5 * h_atr:.5f})."
+        )
+
+    # EVAL 4: Anti-chasing gate for ENTER_MARKET (entry within 0.8x 1H ATR of 1H EMA20)
+    if verdict == "ENTER_MARKET" and h_atr > 0 and "h_e20" in s:
+        h_e20 = float(s["h_e20"])
+        extension = (entry - h_e20) if side == "BUY" else (h_e20 - entry)
+        if extension > 0.8 * h_atr:
+            return (
+                f"EVAL_BLOCK(chasing_ema20): {sym} {side} entry is {extension / h_atr:.2f}x ATR "
+                f"past 1H EMA20 (max 0.8x). Use PLACE_LIMIT on pullback instead."
+            )
+
+    # EVAL 5: Anti-extreme 24h range gate for ENTER_MARKET (never buy top 20% or sell bottom 20%)
+    if verdict == "ENTER_MARKET" and "lo24" in s and "hi24" in s:
+        lo24, hi24 = float(s["lo24"]), float(s["hi24"])
+        rng24 = hi24 - lo24
+        if rng24 > 0:
+            pos = (entry - lo24) / rng24
+            if side == "BUY" and pos > 0.80:
+                return f"EVAL_BLOCK(buying_24h_high): {sym} BUY at {pos * 100:.0f}% of 24h range (>80%)."
+            if side == "SELL" and pos < 0.20:
+                return f"EVAL_BLOCK(selling_24h_low): {sym} SELL at {pos * 100:.0f}% of 24h range (<20%)."
+
+    # EVAL 6: 1H RSI entry timing gate for ENTER_MARKET (must be 35-65, not overextended)
+    if verdict == "ENTER_MARKET" and "h_rsi" in s:
+        h_rsi = float(s["h_rsi"])
+        if side == "BUY" and h_rsi > 65.0:
+            return f"EVAL_BLOCK(overbought_1h_rsi): {sym} BUY at 1H RSI {h_rsi:.1f} (>65)."
+        if side == "SELL" and h_rsi < 35.0:
+            return f"EVAL_BLOCK(oversold_1h_rsi): {sym} SELL at 1H RSI {h_rsi:.1f} (<35)."
+
+    return None
+
+
 def verify_and_sanitize_decision(
     decision: dict[str, Any],
     snap: dict[str, dict[str, Any]],
     events: list[dict[str, Any]],
     acct: dict[str, Any],
 ) -> dict[str, Any]:
-    """Enforce hard prop-firm guardrails on the LLM's output."""
+    """Enforce hard prop-firm guardrails AND deterministic Agent Evals on the LLM's output."""
     verdict = str(decision.get("verdict", "NO_TRADE")).upper().strip()
     if verdict == "ENTER":
         verdict = "ENTER_MARKET"
@@ -318,6 +415,12 @@ def verify_and_sanitize_decision(
     if (side == "BUY" and not (sl < entry < tp)) or (side == "SELL" and not (tp < entry < sl)):
         decision["verdict"] = "NO_TRADE"
         decision["guardrail_note"] = "Downgraded: SL/TP geometry invalid for side."
+        return decision
+
+    eval_err = run_agent_evals(verdict, sym, side, entry, sl, snap, acct)
+    if eval_err:
+        decision["verdict"] = "NO_TRADE"
+        decision["guardrail_note"] = eval_err
         return decision
 
     rr = abs(tp - entry) / abs(entry - sl)
