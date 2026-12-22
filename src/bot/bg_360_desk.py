@@ -68,7 +68,9 @@ def _http_get_text(url: str, timeout: int = 12) -> str:
 
 
 def is_market_open_for_scan(now_utc: datetime) -> tuple[bool, str]:
-    """Block weekend runs, late Friday close, and daily rollover liquidity voids."""
+    """Block weekend runs, major FX bank holidays, late Friday close, and daily rollover voids."""
+    if (now_utc.month, now_utc.day) in {(12, 24), (12, 25), (12, 26), (12, 31), (1, 1)}:
+        return False, "Major FX bank holiday (thin spreads / closed desks)"
     wd = now_utc.weekday()  # Mon=0 .. Sun=6
     hhmm = now_utc.hour * 60 + now_utc.minute
     if wd in (5, 6):
