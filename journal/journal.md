@@ -57,6 +57,11 @@ Structured record in `journal/manual_trades.jsonl`.
 | #41207816 | CLOSED (SL) | USDJPY | buy | 0.06 | 2026-12-16 08:29:54 | 162.151 | 161.884 | 162.734 | $10.01 | 2026-12-16 14:45:02 | 161.889 | -$10.01 (-$9.71 / -$0.30 comm) |
 | (USDCAD) | CLOSED (WIN) | USDCAD | buy | 0.05 | 2026-12-16 ~07:01 | 1.44437 | 1.44600 | — | — | 2026-12-16 18:02:22 | 1.44912 | +$16.14 (+$16.39 / -$0.25 comm) |
 | (USDJPY) | CLOSED (SL) | USDJPY | buy | 0.09 | 2026-12-16 late | 162.262 | ~162.011 | — | ~$14.39 | 2026-12-17 00:54:09 | 162.011 | -$13.13 (-$13.94 / +$1.26 swap / -$0.45 comm) |
+| (USDCAD) | CLOSED (SL) | USDCAD | buy | 0.04 | 2026-12-17 | 1.44616 | 1.44351 | — | ~$7.54 | 2026-12-17 21:21:15 | 1.44351 | -$7.54 (-$7.34 / -$0.20 comm) |
+| (USDCAD) | CLOSED (SL) | USDCAD | buy | 0.05 | 2026-12-17 | 1.44505 | 1.44270 | — | ~$8.39 | 2026-12-18 01:00:32 | 1.44270 | -$8.39 (-$8.14 / -$0.25 comm) |
+| (EURUSD) | CLOSED (adj) | EURUSD | sell | 0.08 | 2026-12-18 14:35 | 1.06856 | — | — | — | 2026-12-18 14:35:34 | 1.06855 | -$0.32 (+$0.08 / -$0.40 comm) |
+| (EURUSD) | CLOSED (SL) | EURUSD | sell | 0.03 | 2026-12-18 15:08 | 1.06798 | 1.07050 | — | ~$7.71 | 2026-12-21 10:40:02 | 1.07050 | -$7.63 (-$7.56 / +$0.08 swap / -$0.15 comm) |
+| (open A+B) | OPEN | EURUSD | sell | 0.02 + 0.02 | 2026-12-18 & 21 | 1.06857 / 1.06880 | — | — | — | — | — | -$1.11 floating @ 1.06897 |
 
-*Account state Dec 17 07:55 UTC: Realized Balance **$4,986.72** (trailing floor $4,837.70 → **$149.02** room; risk cap automatically reverted to **$10/trade**).*
+*Account state Dec 22 02:13 UTC: Realized Balance **$4,962.64**, Live Equity **$4,961.53** (trailing floor $4,837.70 → **$124.94** room; hard $10 risk cap active).*
 
